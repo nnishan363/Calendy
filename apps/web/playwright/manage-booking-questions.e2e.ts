@@ -111,8 +111,6 @@ test.describe("Manage Booking Questions", () => {
 
       const webhookReceiver = await addWebhook(user);
 
-      const availableDays = ['15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25'];
-
       await test.step("Go to EventType Advanced Page ", async () => {
         const $eventTypes = page.locator("[data-testid=event-types] > li a");
         const firstEventTypeElement = $eventTypes.first();
@@ -184,19 +182,20 @@ test.describe("Manage Booking Questions", () => {
           const datePickerButton = dateFieldLocator.locator('[data-testid="pick-date"]');
 
           await datePickerButton.click();
-
+          const initialAllDayCells = page.locator('[role="grid"]').first().locator('[role="gridcell"]');
+          const initialDayCells = await initialAllDayCells.all();
           let initialDateClicked = false;
           
-          for (const day of availableDays) {
-            const dayCell = page.locator('[role="grid"]').first().locator('[role="gridcell"]').filter({ hasText: new RegExp(`^${day}$`) }).first();
-            if (await dayCell.count() > 0) {
-              try {
+          for (const dayCell of initialDayCells) {
+            try {
+              const dayText = await dayCell.textContent();
+              if (dayText && dayText.trim() && !isNaN(parseInt(dayText.trim())) && parseInt(dayText.trim()) > 0) {
                 await dayCell.click({ timeout: 5000 });
                 initialDateClicked = true;
                 break;
-              } catch (error) {
-                continue;
               }
+            } catch (error) {
+              continue;
             }
           }
           
@@ -204,23 +203,24 @@ test.describe("Manage Booking Questions", () => {
 
           await expect(datePickerButton).not.toContainText("Pick a date");
           const buttonText = await datePickerButton.textContent();
-          expect(buttonText).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/); // e.g., "Dec 15, 2024"
+          expect(buttonText).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
 
           await datePickerButton.click();
           
-          const reversedDays = ['25', '24', '23', '22', '21', '20', '19', '18', '17', '16'];
+          const secondAllDayCells = page.locator('[role="grid"]').first().locator('[role="gridcell"]');
+          const secondDayCells = await secondAllDayCells.all();
           let dateClicked = false;
           
-          for (const day of reversedDays) {
-            const dayCell = page.locator('[role="grid"]').first().locator('[role="gridcell"]').filter({ hasText: new RegExp(`^${day}$`) }).first();
-            if (await dayCell.count() > 0) {
-              try {
+          for (const dayCell of secondDayCells) {
+            try {
+              const dayText = await dayCell.textContent();
+              if (dayText && dayText.trim() && !isNaN(parseInt(dayText.trim())) && parseInt(dayText.trim()) > 0) {
                 await dayCell.click({ timeout: 5000 });
                 dateClicked = true;
                 break;
-              } catch (error) {
-                continue;
               }
+            } catch (error) {
+              continue;
             }
           }
           
@@ -238,18 +238,20 @@ test.describe("Manage Booking Questions", () => {
 
           await dateFieldLocator.locator('[data-testid="pick-date"]').click();
           
+          const bookingAllDayCells = page.locator('[role="grid"]').first().locator('[role="gridcell"]');
+          const bookingDayCells = await bookingAllDayCells.all();
           let bookingDateClicked = false;
           
-          for (const day of availableDays) {
-            const dayCell = page.locator('[role="grid"]').first().locator('[role="gridcell"]').filter({ hasText: new RegExp(`^${day}$`) }).first();
-            if (await dayCell.count() > 0) {
-              try {
+          for (const dayCell of bookingDayCells) {
+            try {
+              const dayText = await dayCell.textContent();
+              if (dayText && dayText.trim() && !isNaN(parseInt(dayText.trim())) && parseInt(dayText.trim()) > 0) {
                 await dayCell.click({ timeout: 5000 });
                 bookingDateClicked = true;
                 break;
-              } catch (error) {
-                continue;
               }
+            } catch (error) {
+              continue;
             }
           }
           
