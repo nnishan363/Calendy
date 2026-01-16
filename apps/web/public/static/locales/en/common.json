@@ -1813,6 +1813,8 @@
   "app_upgrade_description": "In order to use this feature, you need to upgrade to a Pro account.",
   "invalid_number": "Invalid phone number",
   "invalid_url": "Invalid URL",
+  "invalid_date_format": "Date must be in YYYY-MM-DD format",
+  "invalid_date": "Please enter a valid date",
   "invalid_url_error_message": "Invalid URL for {{label}}. Sample URL: {{sampleUrl}}",
   "navigate": "Navigate",
   "open": "Open",
