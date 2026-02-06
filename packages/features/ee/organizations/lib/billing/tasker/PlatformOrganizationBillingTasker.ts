@@ -3,7 +3,12 @@ import type { ILogger } from "@calcom/lib/tasker/types";
 import type { TriggerOptions } from "@trigger.dev/sdk";
 import type { PlatformOrganizationBillingSyncTasker } from "./PlatformOrganizationBillingSyncTasker";
 import type { PlatformOrganizationBillingTriggerTasker } from "./PlatformOrganizationBillingTriggerTasker";
-import type { IPlatformOrganizationBillingTasker, PlatformOrganizationBillingTaskPayload } from "./types";
+import type {
+  CountActiveUsersPayload,
+  InvoiceActiveUsersPayload,
+  IPlatformOrganizationBillingTasker,
+  PlatformOrganizationBillingTaskPayload,
+} from "./types";
 
 export interface IPlatformOrganizationBillingTaskerDependencies {
   asyncTasker: PlatformOrganizationBillingTriggerTasker;
@@ -84,6 +89,52 @@ export class PlatformOrganizationBillingTasker extends Tasker<IPlatformOrganizat
       taskResponse = { runId: "task-failed" };
       this.logger.error(`PlatformOrganizationBillingTasker rescheduleUsageIncrement failed`, taskResponse, {
         bookingUid: payload.bookingUid,
+      });
+    }
+
+    return taskResponse;
+  }
+
+  public async countActiveUsers(data: {
+    payload: CountActiveUsersPayload;
+  }): Promise<{ runId: string }> {
+    const { payload } = data;
+    let taskResponse: {
+      runId: string;
+    } = { runId: "task-not-found" };
+
+    try {
+      taskResponse = await this.dispatch("countActiveUsers", payload);
+      this.logger.info(`PlatformOrganizationBillingTasker countActiveUsers success:`, taskResponse, {
+        organizationId: payload.organizationId,
+      });
+    } catch {
+      taskResponse = { runId: "task-failed" };
+      this.logger.error(`PlatformOrganizationBillingTasker countActiveUsers failed`, taskResponse, {
+        organizationId: payload.organizationId,
+      });
+    }
+
+    return taskResponse;
+  }
+
+  public async invoiceActiveUsers(data: {
+    payload: InvoiceActiveUsersPayload;
+  }): Promise<{ runId: string }> {
+    const { payload } = data;
+    let taskResponse: {
+      runId: string;
+    } = { runId: "task-not-found" };
+
+    try {
+      taskResponse = await this.dispatch("invoiceActiveUsers", payload);
+      this.logger.info(`PlatformOrganizationBillingTasker invoiceActiveUsers success:`, taskResponse, {
+        organizationIds: payload.organizationIds,
+      });
+    } catch {
+      taskResponse = { runId: "task-failed" };
+      this.logger.error(`PlatformOrganizationBillingTasker invoiceActiveUsers failed`, taskResponse, {
+        organizationIds: payload.organizationIds,
       });
     }
 

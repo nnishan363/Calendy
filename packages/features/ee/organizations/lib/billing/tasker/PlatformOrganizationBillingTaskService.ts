@@ -1,13 +1,14 @@
 import type { IBillingProviderService } from "@calcom/features/ee/billing/service/billingProvider/IBillingProviderService";
+import type { ManagedUsersBillingRepository } from "@calcom/features/ee/organizations/repositories/ManagedUsersBillingRepository";
 import type { OrganizationRepository } from "@calcom/features/ee/organizations/repositories/OrganizationRepository";
 import type { PlatformBillingRepository } from "@calcom/features/ee/organizations/repositories/PlatformBillingRepository";
 import type { ITaskerDependencies } from "@calcom/lib/tasker/types";
-
 import type { PlatformOrganizationBillingTasks } from "./types";
 
 export interface IPlatformOrganizationBillingTaskServiceDependencies {
   organizationRepository: OrganizationRepository;
   platformBillingRepository: PlatformBillingRepository;
+  managedUsersBillingRepository: ManagedUsersBillingRepository;
   billingProviderService: Pick<IBillingProviderService, "createSubscriptionUsageRecord">;
 }
 
@@ -54,5 +55,48 @@ export class PlatformOrganizationBillingTaskService implements PlatformOrganizat
       teamId,
       userId,
     });
+  }
+
+  async getActiveManagedUsersCount(
+    organizationId: number,
+    periodStart: number,
+    periodEnd: number
+  ): Promise<number> {
+    const { managedUsersBillingRepository } = this.dependencies;
+
+    const startDate = new Date(periodStart * 1000);
+    const endDate = new Date(periodEnd * 1000);
+
+    const managedUsersEmails =
+      await managedUsersBillingRepository.getManagedUserEmailsByOrgId(organizationId);
+
+    if (!managedUsersEmails || managedUsersEmails.length === 0) {
+      return 0;
+    }
+
+    const activeManagedUserEmailsAsHost = await managedUsersBillingRepository.getActiveManagedUsersAsHost(
+      organizationId,
+      startDate,
+      endDate
+    );
+
+    const activeHostEmailsSet = new Set(activeManagedUserEmailsAsHost.map((user) => user.email));
+    const notActiveHostEmails = managedUsersEmails
+      .filter((user) => !activeHostEmailsSet.has(user.email))
+      .map((user) => user.email);
+
+    let activeCount = activeManagedUserEmailsAsHost.length;
+
+    if (notActiveHostEmails.length > 0) {
+      const activeManagedUserEmailsAsAttendee =
+        await managedUsersBillingRepository.getActiveManagedUsersAsAttendee(
+          notActiveHostEmails,
+          startDate,
+          endDate
+        );
+      activeCount += activeManagedUserEmailsAsAttendee.length;
+    }
+
+    return activeCount;
   }
 }

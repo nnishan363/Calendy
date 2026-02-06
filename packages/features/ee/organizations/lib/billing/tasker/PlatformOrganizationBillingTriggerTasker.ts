@@ -31,4 +31,20 @@ export class PlatformOrganizationBillingTriggerTasker implements IPlatformOrgani
     const handle = await rescheduleUsageIncrement.trigger(payload, options);
     return { runId: handle.id };
   }
+
+  async countActiveUsers(
+    payload: Parameters<IPlatformOrganizationBillingTasker["countActiveUsers"]>[0]
+  ): Promise<{ runId: string }> {
+    const { countActiveUsers } = await import("./trigger/count-active-managed-users");
+    const handle = await countActiveUsers.trigger(payload);
+    return { runId: handle.id };
+  }
+
+  async invoiceActiveUsers(
+    payload: Parameters<IPlatformOrganizationBillingTasker["invoiceActiveUsers"]>[0]
+  ): Promise<{ runId: string }> {
+    const { invoiceActiveUsers } = await import("./trigger/invoice-active-managed-users");
+    const handle = await invoiceActiveUsers.trigger(payload);
+    return { runId: handle.id };
+  }
 }

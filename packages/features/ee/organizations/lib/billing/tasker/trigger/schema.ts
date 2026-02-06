@@ -51,3 +51,45 @@ export const platformBillingRescheduleUsageIncrementTaskSchema: z.ZodObject<
   bookingUid: z.string(),
   rescheduledTime: z.coerce.date(),
 });
+
+export const countActiveUsersTaskSchema: z.ZodObject<
+  {
+    organizationId: z.ZodNumber;
+    periodStart: z.ZodNumber;
+    periodEnd: z.ZodNumber;
+  },
+  "strip",
+  z.ZodTypeAny,
+  {
+    organizationId: number;
+    periodStart: number;
+    periodEnd: number;
+  },
+  {
+    organizationId: number;
+    periodStart: number;
+    periodEnd: number;
+  }
+> = z.object({
+  organizationId: z.number(),
+  periodStart: z.number(),
+  periodEnd: z.number(),
+});
+
+export const invoiceActiveUsersTaskSchema: z.ZodObject<{
+  organizationIds: z.ZodArray<z.ZodNumber>;
+  periodStart: z.ZodNumber;
+  periodEnd: z.ZodNumber;
+  billingEmail: z.ZodString;
+  pricePerUserInCents: z.ZodNumber;
+  currency: z.ZodDefault<z.ZodString>;
+  stripeCustomerId: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  organizationIds: z.array(z.number()),
+  periodStart: z.number(),
+  periodEnd: z.number(),
+  billingEmail: z.string().email(),
+  pricePerUserInCents: z.number().positive(),
+  currency: z.string().default("usd"),
+  stripeCustomerId: z.string().optional(),
+});
