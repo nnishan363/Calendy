@@ -162,11 +162,13 @@ export const roundRobinReassignment = async ({
     roundRobinReassignLogger
   );
   const luckyUserService = getLuckyUserService();
+  const salesforceAppData = eventTypeAppMetadataOptionalSchema.parse(eventType?.metadata?.apps)?.salesforce;
   const reassignedRRHost = await luckyUserService.getLuckyUser({
     availableUsers,
     eventType,
     allRRHosts: eventTypeHosts.filter((host) => !host.isFixed), // todo: only use hosts from virtual queue
     routingFormResponse: null,
+    excludeSalesforceBookingsFromRR: salesforceAppData?.excludeSalesforceBookingsFromRR,
   });
 
   const hasOrganizerChanged = !previousRRHost || booking.userId === previousRRHost?.id;
