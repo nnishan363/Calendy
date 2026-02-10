@@ -3,10 +3,16 @@ import { v4 as uuidv4 } from "uuid";
 import { selectOOOEntries } from "@calcom/app-store/zapier/api/subscriptions/listOOOEntries";
 import dayjs from "@calcom/dayjs";
 import { sendBookingRedirectNotification } from "@calcom/emails/workflow-email-service";
+import { CredentialRepository } from "@calcom/features/credentials/repositories/CredentialRepository";
+import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
+import { PrismaOOORepository } from "@calcom/features/ooo/repositories/PrismaOOORepository";
+import { ProfileRepository } from "@calcom/features/profile/repositories/ProfileRepository";
 import type { GetSubscriberOptions } from "@calcom/features/webhooks/lib/getWebhooks";
 import getWebhooks from "@calcom/features/webhooks/lib/getWebhooks";
 import type { OOOEntryPayloadType } from "@calcom/features/webhooks/lib/sendPayload";
 import sendPayload from "@calcom/features/webhooks/lib/sendPayload";
+import HrmsManager from "@calcom/lib/hrmsManager/hrmsManager";
+import logger from "@calcom/lib/logger";
 import { getTranslation } from "@calcom/lib/server/i18n";
 import prisma from "@calcom/prisma";
 import { WebhookTriggerEvents } from "@calcom/prisma/enums";
@@ -15,7 +21,9 @@ import type { TrpcSessionUser } from "@calcom/trpc/server/types";
 import { TRPCError } from "@trpc/server";
 
 import { isAdminForUser } from "./outOfOffice.utils";
-import { type TOutOfOfficeInputSchema } from "./outOfOfficeCreateOrUpdate.schema";
+import type { TOutOfOfficeInputSchema } from "./outOfOfficeCreateOrUpdate.schema";
+
+const log = logger.getSubLogger({ prefix: ["[outOfOfficeCreateOrUpdate.handler]"] });
 
 type TBookingRedirect = {
   ctx: {
@@ -102,9 +110,8 @@ export const outOfOfficeCreateOrUpdate = async ({ ctx, input }: TBookingRedirect
     toUserId = user?.id;
   }
 
-  if (!input.reasonId) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: "reason_id_required" });
-  }
+  const selectedReason = input.selectedReason;
+  const reasonId: number | null = selectedReason.source === "hrms" ? null : selectedReason.id;
 
   // Prevent infinite redirects but consider time ranges
   const existingOutOfOfficeEntry = await prisma.outOfOfficeEntry.findFirst({
@@ -180,7 +187,7 @@ export const outOfOfficeCreateOrUpdate = async ({ ctx, input }: TBookingRedirect
       notes: input.notes,
       showNotePublicly: input.showNotePublicly ?? false,
       userId: oooUserId,
-      reasonId: input.reasonId,
+      reasonId: reasonId,
       toUserId: toUserId,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -191,10 +198,11 @@ export const outOfOfficeCreateOrUpdate = async ({ ctx, input }: TBookingRedirect
       notes: input.notes,
       ...(input.showNotePublicly !== undefined && { showNotePublicly: input.showNotePublicly }),
       userId: oooUserId,
-      reasonId: input.reasonId,
+      reasonId: reasonId,
       toUserId: toUserId ? toUserId : null,
     },
   });
+
   // Explicit type to avoid Prisma.OutOfOfficeEntryGetPayload conditional types leaking into .d.ts files
   type OOOEntryResult = {
     id: number;
@@ -204,7 +212,7 @@ export const outOfOfficeCreateOrUpdate = async ({ ctx, input }: TBookingRedirect
     updatedAt: Date;
     notes: string | null;
     showNotePublicly: boolean;
-    reason: { reason: string; emoji: string } | null;
+    reason: { reason: string; emoji: string | null } | null;
     reasonId: number | null;
     user: { id: number; name: string | null; email: string; timeZone: string };
     toUser: { id: number; name: string | null; email: string; timeZone: string } | null;
@@ -239,15 +247,17 @@ export const outOfOfficeCreateOrUpdate = async ({ ctx, input }: TBookingRedirect
         },
       })
     : null;
-  const reason = await prisma.outOfOfficeReason.findUnique({
-    where: {
-      id: input.reasonId,
-    },
-    select: {
-      reason: true,
-      emoji: true,
-    },
-  });
+  const reason = reasonId
+    ? await prisma.outOfOfficeReason.findUnique({
+        where: {
+          id: reasonId,
+        },
+        select: {
+          reason: true,
+          emoji: true,
+        },
+      })
+    : null;
   if (toUserId) {
     // await send email to notify user
     const userToNotify = await prisma.user.findUnique({
@@ -352,10 +362,10 @@ export const outOfOfficeCreateOrUpdate = async ({ ctx, input }: TBookingRedirect
       updatedAt: createdOrUpdatedOutOfOffice.updatedAt.toISOString(),
       notes: createdOrUpdatedOutOfOffice.notes,
       reason: {
-        emoji: reason?.emoji,
-        reason: reason?.reason,
+        emoji: reason?.emoji ?? undefined,
+        reason: selectedReason.source === "hrms" ? selectedReason.name : reason?.reason,
       },
-      reasonId: input.reasonId,
+      reasonId,
       user: {
         id: oooUserId,
         name: oooUserFullName,
@@ -392,6 +402,83 @@ export const outOfOfficeCreateOrUpdate = async ({ ctx, input }: TBookingRedirect
       );
     })
   );
+
+  if (selectedReason.source !== "hrms") return {};
+
+  const hrmsReasonId = selectedReason.id;
+  const hrmsReasonName = selectedReason.name;
+
+  const oooRepo = new PrismaOOORepository(prisma);
+
+  try {
+    const orgId = await ProfileRepository.findFirstOrganizationIdForUser({ userId: oooUserId });
+    const hrmsTeamIds = await MembershipRepository.findUserTeamIds({ userId: oooUserId });
+    const hrmsCredential = await CredentialRepository.findFirstByAppSlug({
+      userId: oooUserId,
+      appSlug: "deel",
+      orgId,
+      teamIds: hrmsTeamIds,
+    });
+
+    if (!hrmsCredential) {
+      log.warn("No HRMS credential found for user", { userId: oooUserId });
+      return {};
+    }
+
+    const hrmsManager = new HrmsManager(hrmsCredential);
+
+    const existingReference = await oooRepo.findOOOReferenceByEntryId({
+      oooEntryId: createdOrUpdatedOutOfOffice.id,
+    });
+
+    if (existingReference) {
+      await hrmsManager.updateOOO(existingReference.externalId, {
+        endDate: endTimeUtc.format("YYYY-MM-DD"),
+        startDate: startTimeUtc.format("YYYY-MM-DD"),
+        notes: input?.notes ? input.notes : `Synced from Cal.com`,
+        externalReasonId: hrmsReasonId,
+        userEmail: oooUserEmail,
+      });
+
+      await oooRepo.updateOOOReference({
+        id: existingReference.id,
+        externalReasonId: hrmsReasonId,
+        externalReasonName: hrmsReasonName,
+        credentialId: hrmsCredential.id,
+        syncedAt: new Date(),
+      });
+
+      log.info("Updated HRMS time-off request", {
+        externalId: existingReference.externalId,
+        oooEntryId: createdOrUpdatedOutOfOffice.id,
+      });
+    } else {
+      const hrmsTimeOff = await hrmsManager.createOOO({
+        endDate: endTimeUtc.format("YYYY-MM-DD"),
+        startDate: startTimeUtc.format("YYYY-MM-DD"),
+        notes: input?.notes ?? undefined,
+        userEmail: oooUserEmail,
+        externalReasonId: hrmsReasonId,
+      });
+
+      if (hrmsTimeOff?.id) {
+        await oooRepo.createOOOReference({
+          oooEntryId: createdOrUpdatedOutOfOffice.id,
+          externalId: hrmsTimeOff.id,
+          externalReasonId: hrmsReasonId,
+          externalReasonName: hrmsReasonName,
+          credentialId: hrmsCredential.id,
+        });
+
+        log.info("Created HRMS time-off request", {
+          externalId: hrmsTimeOff.id,
+          oooEntryId: createdOrUpdatedOutOfOffice.id,
+        });
+      }
+    }
+  } catch (error) {
+    log.error("Failed to create/update HRMS time-off request", { error });
+  }
 
   return {};
 };

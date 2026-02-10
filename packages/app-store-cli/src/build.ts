@@ -51,6 +51,7 @@ function generateFiles() {
   const appKeysSchemasOutput = [];
   const serverOutput = [];
   const crmOutput = [];
+  const hrmsOutput = [];
   const appDirs: { name: string; path: string }[] = [];
 
   fs.readdirSync(`${APP_STORE_PATH}`).forEach((dir) => {
@@ -487,6 +488,20 @@ function generateFiles() {
     videoOutput.push(...videoAdapters);
   }
 
+  hrmsOutput.push(
+    ...getExportedObject(
+      "HrmsServiceMap",
+      {
+        importConfig: {
+          fileToBeImported: "lib/HrmsService.ts",
+          importName: "default",
+        },
+        lazyImport: true,
+      },
+      isHrmsApp
+    )
+  );
+
   // Generate redirect apps list (apps with externalLink in their config, excluding templates)
   const redirectAppsOutput: string[] = [];
   const redirectAppSlugs: string[] = [];
@@ -516,6 +531,7 @@ function generateFiles() {
     ["calendar.services.generated.ts", calendarOutput],
     ["payment.services.generated.ts", paymentOutput],
     ["video.adapters.generated.ts", videoOutput],
+    ["hrms.apps.generated.ts", hrmsOutput],
     ["redirect-apps.generated.ts", redirectAppsOutput],
   ];
   filesToGenerate.forEach(([fileName, output]) => {
@@ -569,4 +585,8 @@ function isCrmApp(app: App) {
 
 function isCalendarApp(app: App) {
   return !!app.categories?.includes("calendar");
+}
+
+function isHrmsApp(app: App) {
+  return !!app.categories?.includes("hrms");
 }
