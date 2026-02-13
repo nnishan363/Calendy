@@ -1,7 +1,7 @@
 import { describe, expect } from "vitest";
 
 import { APP_NAME } from "@calcom/lib/constants";
-import { buildCalendarEvent } from "@calcom/lib/test/builder";
+import { buildCalendarEvent } from "@calcom/testing/lib/builders/builder";
 import { test } from "@calcom/testing/lib/fixtures/fixtures";
 
 import getICalUID from "./getICalUID";

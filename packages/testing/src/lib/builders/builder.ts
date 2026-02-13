@@ -3,14 +3,13 @@ import type { TFunction } from "i18next";
 
 import getICalUID from "@calcom/emails/lib/getICalUID";
 import type { Booking, EventType, Prisma, Webhook, BookingReference } from "@calcom/prisma/client";
-import { WebhookVersion } from "@calcom/features/webhooks/lib/interface/IWebhookRepository";
 import { CreationSource, BookingStatus } from "@calcom/prisma/enums";
 import type { CalendarEvent, Person, VideoCallData } from "@calcom/types/Calendar";
 
 export const buildVideoCallData = (callData?: Partial<VideoCallData>): VideoCallData => {
   return {
     type: faker.helpers.arrayElement(["zoom_video", "stream_video"]),
-    id: faker.datatype.uuid(),
+    id: faker.string.uuid(),
     password: faker.internet.password(),
     url: faker.internet.url(),
     ...callData,
@@ -19,13 +18,13 @@ export const buildVideoCallData = (callData?: Partial<VideoCallData>): VideoCall
 
 export const buildPerson = (person?: Partial<Person>): Person => {
   return {
-    name: faker.name.firstName(),
+    name: faker.person.firstName(),
     email: faker.internet.email(),
-    timeZone: faker.address.timeZone(),
-    username: faker.internet.userName(),
-    id: faker.datatype.number(),
+    timeZone: faker.location.timeZone(),
+    username: faker.internet.username(),
+    id: faker.number.int(),
     language: {
-      locale: faker.random.locale(),
+      locale: faker.helpers.arrayElement(["en", "es", "fr", "de", "pt"]),
       translate: ((key: string) => key) as TFunction,
     },
     ...person,
@@ -35,9 +34,9 @@ export const buildPerson = (person?: Partial<Person>): Person => {
 export const buildBooking = (
   booking?: Partial<Booking> & { references?: Partial<BookingReference>[] }
 ): Booking & { references?: Partial<BookingReference>[]; attendees?: [] } => {
-  const uid = faker.datatype.uuid();
+  const uid = faker.string.uuid();
   return {
-    id: faker.datatype.number(),
+    id: faker.number.int(),
     uid,
     userId: null,
     eventTypeId: null,
@@ -84,7 +83,7 @@ export const buildBooking = (
 
 export const buildEventType = (eventType?: Partial<EventType>): EventType => {
   return {
-    id: faker.datatype.number(),
+    id: faker.number.int(),
     title: faker.lorem.sentence(),
     slug: faker.lorem.slug(),
     description: faker.lorem.paragraph(),
@@ -175,11 +174,11 @@ export const buildEventType = (eventType?: Partial<EventType>): EventType => {
 
 export const buildWebhook = (webhook?: Partial<Webhook>): Webhook => {
   return {
-    id: faker.datatype.uuid(),
-    eventTypeId: faker.datatype.number(),
+    id: faker.string.uuid(),
+    eventTypeId: faker.number.int(),
     subscriberUrl: "http://mockedURL.com",
     payloadTemplate: null,
-    createdAt: faker.datatype.datetime(),
+    createdAt: faker.date.recent(),
     appId: null,
     userId: null,
     secret: faker.lorem.slug(),
@@ -189,7 +188,7 @@ export const buildWebhook = (webhook?: Partial<Webhook>): Webhook => {
     platformOAuthClientId: null,
     time: null,
     timeUnit: null,
-    version: WebhookVersion.V_2021_10_20,
+    version: "2021-10-20",
     ...webhook,
     platform: false,
   };
@@ -225,7 +224,7 @@ export const buildCalendarEvent = (
   event?: Partial<CalendarEvent>,
   omitVideoCallData?: boolean
 ): CalendarEvent => {
-  const uid = faker.datatype.uuid();
+  const uid = faker.string.uuid();
   return {
     uid,
     iCalUID: getICalUID({ uid }),
@@ -233,7 +232,7 @@ export const buildCalendarEvent = (
     title: faker.lorem.sentence(),
     startTime: faker.date.future().toISOString(),
     endTime: faker.date.future().toISOString(),
-    location: faker.address.city(),
+    location: faker.location.city(),
     description: faker.lorem.paragraph(),
     attendees: [],
     customInputs: {},
