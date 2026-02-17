@@ -9,16 +9,13 @@ import { getSlugOrRequestedSlug } from "@calcom/features/ee/organizations/lib/or
 import { getDefaultEvent, getUsernameList } from "@calcom/features/eventtypes/lib/defaultEvents";
 import { PermissionCheckService } from "@calcom/features/pbac/services/permission-check.service";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
-import { MembershipRole } from "@calcom/prisma/enums";
-import { getOrgOrTeamAvatar } from "@calcom/lib/defaultAvatarImage";
-import { getPlaceholderAvatar } from "@calcom/lib/defaultAvatarImage";
+import { getOrgOrTeamAvatar, getPlaceholderAvatar } from "@calcom/lib/defaultAvatarImage";
 import { getUserAvatarUrl } from "@calcom/lib/getAvatarUrl";
 import { isRecurringEvent, parseRecurringEvent } from "@calcom/lib/isRecurringEvent";
 import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
 import type { PrismaClient } from "@calcom/prisma";
-import type { User as UserType } from "@calcom/prisma/client";
-import type { Prisma } from "@calcom/prisma/client";
-import type { Team } from "@calcom/prisma/client";
+import type { Prisma, Team, User as UserType } from "@calcom/prisma/client";
+import { MembershipRole } from "@calcom/prisma/enums";
 import type { BookerLayoutSettings } from "@calcom/prisma/zod-utils";
 import {
   BookerLayouts,
@@ -289,7 +286,8 @@ export const getPublicEvent = async (
   prisma: PrismaClient,
   fromRedirectOfNonOrgLink: boolean,
   currentUserId?: number,
-  fetchAllUsers = false
+  fetchAllUsers = false,
+  includeWorkflows = false
 ) => {
   const usernameList = getUsernameList(username);
   const orgQuery = org ? getSlugOrRequestedSlug(org) : null;
@@ -546,7 +544,32 @@ export const getPublicEvent = async (
   }
 
   return {
-    ...eventWithUserProfiles,
+    id: eventWithUserProfiles.id,
+    title: eventWithUserProfiles.title,
+    slug: eventWithUserProfiles.slug,
+    schedulingType: eventWithUserProfiles.schedulingType,
+    length: eventWithUserProfiles.length,
+    enablePerHostLocations: eventWithUserProfiles.enablePerHostLocations,
+    lockTimeZoneToggleOnBookingPage: eventWithUserProfiles.lockTimeZoneToggleOnBookingPage,
+    lockedTimeZone: eventWithUserProfiles.lockedTimeZone,
+    requiresConfirmation: eventWithUserProfiles.requiresConfirmation,
+    requiresBookerEmailVerification: eventWithUserProfiles.requiresBookerEmailVerification,
+    autoTranslateDescriptionEnabled: eventWithUserProfiles.autoTranslateDescriptionEnabled,
+    fieldTranslations: eventWithUserProfiles.fieldTranslations,
+    price: eventWithUserProfiles.price,
+    currency: eventWithUserProfiles.currency,
+    seatsPerTimeSlot: eventWithUserProfiles.seatsPerTimeSlot,
+    seatsShowAvailabilityCount: eventWithUserProfiles.seatsShowAvailabilityCount,
+    forwardParamsSuccessRedirect: eventWithUserProfiles.forwardParamsSuccessRedirect,
+    successRedirectUrl: eventWithUserProfiles.successRedirectUrl,
+    redirectUrlOnNoRoutingFormResponse: eventWithUserProfiles.redirectUrlOnNoRoutingFormResponse,
+    disableGuests: eventWithUserProfiles.disableGuests,
+    hidden: eventWithUserProfiles.hidden,
+    team: eventWithUserProfiles.team,
+    schedule: eventWithUserProfiles.schedule,
+    owner: eventWithUserProfiles.owner,
+    subsetOfHosts: eventWithUserProfiles.subsetOfHosts,
+    hosts: fetchAllUsers ? eventWithUserProfiles.subsetOfHosts : undefined,
     bookerLayouts: bookerLayoutsSchema.parse(eventMetaData?.bookerLayouts || null),
     description: markdownToSafeHTML(eventWithUserProfiles.description),
     metadata: eventMetaData,
@@ -592,6 +615,7 @@ export const getPublicEvent = async (
     disableRescheduling: event.disableRescheduling,
     allowReschedulingCancelledBookings: event.allowReschedulingCancelledBookings,
     interfaceLanguage: event.interfaceLanguage,
+    workflows: includeWorkflows ? eventWithUserProfiles.workflows : undefined,
   };
 };
 
@@ -732,39 +756,3 @@ function mapHostsToUsers(host: {
     profile: host.user.profile,
   };
 }
-
-export const processEventDataShared = async ({
-  eventData,
-  metadata,
-  prisma,
-}: {
-  eventData: Prisma.EventTypeGetPayload<{ select: ReturnType<typeof getPublicEventSelect> }>;
-  metadata: ReturnType<typeof eventTypeMetaDataSchemaWithTypedApps.parse>;
-  prisma: PrismaClient;
-}) => {
-  let showInstantEventConnectNowModal = eventData.isInstantEvent ?? false;
-  if (eventData.isInstantEvent && eventData.instantMeetingSchedule?.id) {
-    const { id, timeZone } = eventData.instantMeetingSchedule;
-    showInstantEventConnectNowModal = await isCurrentlyAvailable({
-      prisma,
-      instantMeetingScheduleId: id,
-      availabilityTimezone: timeZone ?? "Europe/London",
-      length: eventData.length,
-    });
-  }
-
-  return {
-    ...eventData,
-    bookerLayouts: bookerLayoutsSchema.parse(metadata?.bookerLayouts || null),
-    description: markdownToSafeHTML(eventData.description),
-    metadata,
-    customInputs: customInputSchema.array().parse(eventData.customInputs || []),
-    locations: privacyFilteredLocations((eventData.locations || []) as LocationObject[]),
-    bookingFields: getBookingFieldsWithSystemFields(eventData),
-    recurringEvent: isRecurringEvent(eventData.recurringEvent)
-      ? parseRecurringEvent(eventData.recurringEvent)
-      : null,
-    isDynamic: false,
-    showInstantEventConnectNowModal,
-  };
-};

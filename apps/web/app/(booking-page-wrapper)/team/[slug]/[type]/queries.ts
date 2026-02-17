@@ -4,20 +4,15 @@ import { unstable_cache } from "next/cache";
 import { eventTypeMetaDataSchemaWithTypedApps } from "@calcom/app-store/zod-utils";
 import { getTeamData } from "@calcom/features/ee/teams/lib/getTeamData";
 import { TeamRepository } from "@calcom/features/ee/teams/repositories/TeamRepository";
-import {
-  getEventTypeHosts,
-  getProfileFromEvent,
-  getUsersFromEvent,
-  processEventDataShared,
-} from "@calcom/features/eventtypes/lib/getPublicEvent";
+import { getEventTypeHosts, getUsersFromEvent } from "@calcom/features/eventtypes/lib/getPublicEvent";
 import { getTeamEventType } from "@calcom/features/eventtypes/lib/getTeamEventType";
 import { FeaturesRepository } from "@calcom/features/flags/features.repository";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { NEXTJS_CACHE_TTL } from "@calcom/lib/constants";
-import { getPlaceholderAvatar } from "@calcom/lib/defaultAvatarImage";
 import { prisma } from "@calcom/prisma";
 import type { Prisma } from "@calcom/prisma/client";
 import type { SchedulingType } from "@calcom/prisma/enums";
+import { _processTeamEventData } from "./utils";
 
 export async function getCachedTeamData(teamSlug: string, orgSlug: string | null) {
   return unstable_cache(async () => getTeamData(teamSlug, orgSlug), ["team-data", teamSlug, orgSlug ?? ""], {
@@ -69,37 +64,21 @@ export async function getEnrichedEventType({
     : null;
   const users =
     (await getUsersFromEvent({ ...eventType, owner: enrichedOwner, subsetOfHosts, hosts }, prisma)) ?? [];
-  const name = teamData.parent?.name ?? teamData.name ?? null;
-  const isUnpublished = teamData.parent ? !teamData.parent.slug : !teamData.slug;
 
   const eventMetaData = eventTypeMetaDataSchemaWithTypedApps.parse(eventType.metadata);
 
-  const eventDataShared = await processEventDataShared({
+  return _processTeamEventData({
     eventData: eventType,
     metadata: eventMetaData,
     prisma,
-  });
-
-  return {
-    ...eventDataShared,
-    owner: enrichedOwner,
+    enrichedOwner,
     subsetOfHosts,
     hosts,
-    profile: getProfileFromEvent({ ...eventType, owner: enrichedOwner, subsetOfHosts, hosts }),
-    subsetOfUsers: users,
     users,
-    entity: {
-      fromRedirectOfNonOrgLink,
-      considerUnpublished: isUnpublished && !fromRedirectOfNonOrgLink,
-      orgSlug,
-      teamSlug: teamData.slug ?? null,
-      name,
-      hideProfileLink: false,
-      logoUrl: teamData.parent
-        ? getPlaceholderAvatar(teamData.parent.logoUrl, teamData.parent.name)
-        : getPlaceholderAvatar(teamData.logoUrl, teamData.name),
-    },
-  };
+    teamData,
+    fromRedirectOfNonOrgLink,
+    orgSlug,
+  });
 }
 
 export async function shouldUseApiV2ForTeamSlots(teamId: number): Promise<boolean> {
