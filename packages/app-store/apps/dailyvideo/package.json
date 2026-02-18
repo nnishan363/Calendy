@@ -1,0 +1,35 @@
+{
+  "private": true,
+  "name": "@calcom/dailyvideo",
+  "version": "0.0.0",
+  "main": "./src/index.ts",
+  "exports": {
+    "./lib": "./src/lib/index.ts",
+    "./*": "./src/*.ts",
+    ".": "./src/index.ts"
+  },
+  "typesVersions": {
+    "*": {
+      "lib": [
+        "./src/lib/index.ts"
+      ],
+      "lib/*": [
+        "./src/lib/*"
+      ],
+      "*": [
+        "./src/*"
+      ]
+    }
+  },
+  "description": "Cal Video is the in-house web-based video conferencing platform powered by Daily.co, which is minimalistic and lightweight, but has most of the features you need.",
+  "dependencies": {
+    "@calcom/lib": "workspace:*",
+    "@calcom/prisma": "workspace:*"
+  },
+  "devDependencies": {
+    "@calcom/types": "workspace:*"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  }
+}

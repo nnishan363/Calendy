@@ -2,7 +2,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { vi, beforeEach, afterEach, describe, expect, it } from "vitest";
 
-import { findMatchingRoute } from "@calcom/app-store/routing-forms/lib/processRoute";
+import { findMatchingRoute } from "@calcom/routing-forms/lib/processRoute";
 
 import { TestFormRenderer } from "./TestForm";
 
@@ -15,7 +15,7 @@ vi.mock("framer-motion", async () => {
   };
 });
 
-vi.mock("@calcom/app-store/routing-forms/lib/processRoute", () => ({
+vi.mock("@calcom/routing-forms/lib/processRoute", () => ({
   findMatchingRoute: vi.fn(),
 }));
 
@@ -75,7 +75,7 @@ vi.mock("./FormActions", () => ({
 }));
 
 vi.mock(
-  "@calcom/app-store/routing-forms/components/react-awesome-query-builder/widgets",
+  "@calcom/routing-forms/components/react-awesome-query-builder/widgets",
   async (importOriginal) => {
     return await importOriginal();
   }

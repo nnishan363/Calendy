@@ -1,7 +1,7 @@
 "use client";
 
-import { isFallbackRoute } from "@calcom/app-store/routing-forms/lib/isFallbackRoute";
-import type { RoutingFormWithResponseCount } from "@calcom/app-store/routing-forms/types/types";
+import { isFallbackRoute } from "@calcom/routing-forms/lib/isFallbackRoute";
+import type { RoutingFormWithResponseCount } from "@calcom/routing-forms/types/types";
 import { FilterResults } from "~/filters/components/FilterResults";
 import { TeamsFilter } from "~/filters/components/TeamsFilter";
 import { getTeamsFiltersFromQuery } from "@calcom/features/filters/lib/getTeamsFiltersFromQuery";

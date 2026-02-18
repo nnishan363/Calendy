@@ -1,7 +1,7 @@
 "use client";
 
-import getStripe from "@calcom/app-store/stripepayment/lib/client";
-import { getPremiumPlanPriceValue } from "@calcom/app-store/stripepayment/lib/utils";
+import getStripe from "@calcom/stripepayment/lib/client";
+import { getPremiumPlanPriceValue } from "@calcom/stripepayment/lib/utils";
 import {
   fetchSignup,
   hasCheckoutSession,

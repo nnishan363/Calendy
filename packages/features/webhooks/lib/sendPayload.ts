@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
-import type { TGetTranscriptAccessLink } from "@calcom/app-store/dailyvideo/zod";
+
+import type { TGetTranscriptAccessLink } from "@calcom/dailyvideo/zod";
 import { getHumanReadableLocationValue } from "@calcom/app-store/locations";
 import type {
   DelegationCredentialErrorPayloadType,

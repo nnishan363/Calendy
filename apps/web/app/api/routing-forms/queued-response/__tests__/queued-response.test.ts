@@ -1,9 +1,9 @@
 import "@calcom/testing/lib/__mocks__/prisma";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 
-import { onSubmissionOfFormResponse } from "@calcom/app-store/routing-forms/lib/formSubmissionUtils";
-import { getResponseToStore } from "@calcom/app-store/routing-forms/lib/getResponseToStore";
-import { getSerializableForm } from "@calcom/app-store/routing-forms/lib/getSerializableForm";
+import { onSubmissionOfFormResponse } from "@calcom/routing-forms/lib/formSubmissionUtils";
+import { getResponseToStore } from "@calcom/routing-forms/lib/getResponseToStore";
+import { getSerializableForm } from "@calcom/routing-forms/lib/getSerializableForm";
 import { RoutingFormResponseRepository } from "@calcom/features/routing-forms/repositories/RoutingFormResponseRepository";
 
 import { queuedResponseHandler } from "../route";
@@ -14,9 +14,9 @@ const mockRoutingFormResponseRepository = {
   getQueuedFormResponseFromId: vi.fn(),
   recordFormResponse: vi.fn(),
 };
-vi.mock("@calcom/app-store/routing-forms/lib/getSerializableForm");
-vi.mock("@calcom/app-store/routing-forms/lib/getResponseToStore");
-vi.mock("@calcom/app-store/routing-forms/lib/formSubmissionUtils");
+vi.mock("@calcom/routing-forms/lib/getSerializableForm");
+vi.mock("@calcom/routing-forms/lib/getResponseToStore");
+vi.mock("@calcom/routing-forms/lib/formSubmissionUtils");
 
 const mockQueuedFormResponse = {
   id: "1",

@@ -3,12 +3,38 @@
   "private": true,
   "sideEffects": false,
   "version": "0.0.0",
-  "main": "./index.ts",
+  "main": "./src/index.ts",
+  "exports": {
+    "./apps/*": "./apps/*",
+    "./templates/*": "./templates/*",
+    "./types": "./types.d.ts",
+    "./AppDependencyComponent": "./src/AppDependencyComponent.tsx",
+    "./BookingPageTagManager": "./src/BookingPageTagManager.tsx",
+    "./EventTypeAppContext": "./src/EventTypeAppContext.tsx",
+    "./InstallAppButton": "./src/InstallAppButton.tsx",
+    "./InstallAppButtonWithoutPlanCheck": "./src/InstallAppButtonWithoutPlanCheck.tsx",
+    "./apps.browser.generated": "./src/apps.browser.generated.tsx",
+    "./_components/AppCard": "./src/_components/AppCard.tsx",
+    "./_components/AppCategoryNavigation": "./src/_components/AppCategoryNavigation.tsx",
+    "./_components/AppNotInstalledMessage": "./src/_components/AppNotInstalledMessage.tsx",
+    "./_components/AppSettings": "./src/_components/AppSettings.tsx",
+    "./_components/DynamicComponent": "./src/_components/DynamicComponent.tsx",
+    "./_components/EventTypeAppCardInterface": "./src/_components/EventTypeAppCardInterface.tsx",
+    "./_components/EventTypeAppSettingsInterface": "./src/_components/EventTypeAppSettingsInterface.tsx",
+    "./_components/OmniInstallAppButton": "./src/_components/OmniInstallAppButton.tsx",
+    "./_components/crm/WriteToObjectSettings": "./src/_components/crm/WriteToObjectSettings.tsx",
+    "./_pages/setup/_getServerSideProps": "./src/_pages/setup/_getServerSideProps.tsx",
+    "./*": "./src/*.ts",
+    ".": "./src/index.ts"
+  },
   "typesVersions": {
     "*": {
+      "apps/*": ["./apps/*"],
+      "templates/*": ["./templates/*"],
+      "types": ["./types.d.ts"],
       "*": [
-        "./types/*",
-        "./*"
+        "./src/types/*",
+        "./src/*"
       ]
     }
   },
