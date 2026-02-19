@@ -12,6 +12,8 @@ describe("DatabaseProxy", () => {
   let proxy: DatabaseProxy;
 
   beforeEach(() => {
+    vi.clearAllMocks();
+
     mockPrimary = {
       user: { findMany: vi.fn().mockResolvedValue([{ id: 1, name: "primary" }]) },
       booking: { create: vi.fn().mockResolvedValue({ id: 1 }) },
@@ -300,6 +302,7 @@ describe("DatabaseProxy", () => {
       expect(typeof proxy.tenant).toBe("function");
     });
   });
+
 });
 
 describe("resolveReplica", () => {
