@@ -114,10 +114,12 @@ export function validateExternalUrl(rawUrl: string): void {
     throw new Error("Loopback/localhost URLs are not allowed");
   }
 
-  // Reject cloud metadata endpoints (AWS, GCP, Azure)
+  // Reject cloud metadata endpoints (AWS, GCP, Azure, Alibaba Cloud)
   const blockedHostnames = [
-    "169.254.169.254", // AWS/GCP/Azure IMDS
+    "169.254.169.254", // AWS/GCP/Azure IMDS (link-local, also caught by IP range check)
     "metadata.google.internal", // GCP
+    "168.63.129.16", // Azure IMDS (public IP, NOT caught by private-range checks)
+    "100.100.100.200", // Alibaba Cloud ECS metadata (CGNAT range, may bypass range checks in self-hosted mode)
   ];
   if (blockedHostnames.includes(hostname)) {
     throw new Error("Cloud metadata endpoint URLs are not allowed");

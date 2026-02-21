@@ -180,8 +180,18 @@ describe("validateExternalUrl", () => {
     );
   });
 
-  it("rejects cloud metadata endpoint by hostname", () => {
+  it("rejects cloud metadata endpoint by hostname (GCP)", () => {
     expect(() => validateExternalUrl("https://metadata.google.internal/")).toThrow(
+      /metadata|not allowed/i
+    );
+  });
+
+  it("rejects Azure IMDS endpoint (168.63.129.16 — public IP, not caught by range checks)", () => {
+    expect(() => validateExternalUrl("https://168.63.129.16/")).toThrow(/metadata|not allowed/i);
+  });
+
+  it("rejects Alibaba Cloud ECS metadata endpoint (100.100.100.200 — CGNAT range)", () => {
+    expect(() => validateExternalUrl("https://100.100.100.200/latest/meta-data/")).toThrow(
       /metadata|not allowed/i
     );
   });

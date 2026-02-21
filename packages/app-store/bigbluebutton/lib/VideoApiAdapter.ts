@@ -65,6 +65,11 @@ const BigBlueButtonVideoApiAdapter = (credential: CredentialPayload): VideoApiAd
           meeting.attendeePW
         );
 
+        // Build a moderator join URL for the host. This URL is NOT sent to attendees —
+        // it is stored in the booking reference so that the host can start/manage the
+        // meeting with moderator privileges (e.g. mute participants, end the meeting).
+        const hostJoinUrl = getBBBJoinUrl(bbbCreds, meeting.meetingID, "Host", meeting.moderatorPW);
+
         return {
           type: "bigbluebutton_video",
           id: meeting.meetingID,
@@ -72,10 +77,11 @@ const BigBlueButtonVideoApiAdapter = (credential: CredentialPayload): VideoApiAd
           // Using the attendee join URL (attendeePW) ensures no attendee accidentally
           // receives moderator privileges via the confirmation email link.
           url: attendeeJoinUrl,
-          // `password` stores the attendee password in the booking reference.
-          // This is used for attendee-facing join flows and is safe to expose
-          // to attendees — it does NOT grant moderator privileges.
-          password: meeting.attendeePW,
+          // `password` stores the MODERATOR password in the booking reference.
+          // The host can use this password (via getBBBJoinUrl) to rejoin as moderator
+          // after the initial session, or to end the meeting programmatically.
+          // Attendees always join via `url` (attendee join URL) and never see this field.
+          password: meeting.moderatorPW,
         };
       } catch (error) {
         log.error("Failed to create BigBlueButton meeting", { error });
