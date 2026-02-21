@@ -53,6 +53,8 @@ export interface SalesforceCRM extends CRM {
   ): Promise<void>;
 
   getAllPossibleAccountWebsiteFromEmailDomain(emailDomain: string): string;
+
+  getObjectFields(sobject: string): Promise<SalesforceFieldInfo[]>;
 }
 import { getSalesforceAppKeys } from "./getSalesforceAppKeys";
 import { getSalesforceTokenLifetime } from "./getSalesforceTokenLifetime";
@@ -107,6 +109,15 @@ type SalesforceDuplicateError = {
 };
 
 type Attendee = { email: string; name: string };
+
+/**
+ * Represents a Salesforce field with metadata for use in field selection dropdowns.
+ */
+export type SalesforceFieldInfo = {
+  name: string;
+  label: string;
+  type: string;
+};
 
 const salesforceTokenSchema = z.object({
   id: z.string(),
@@ -1191,6 +1202,31 @@ class SalesforceCRMService implements CRM {
   }
 
   /**
+   * Get all fields for a Salesforce object type.
+   * Returns field metadata including name, label, and type for use in field selection dropdowns.
+   */
+  public async getObjectFields(sobject: string): Promise<SalesforceFieldInfo[]> {
+    const log = logger.getSubLogger({ prefix: [`[getObjectFields]`] });
+    const conn = await this.conn;
+
+    try {
+      const salesforceEntity = await conn.describe(sobject);
+      const fields = salesforceEntity.fields;
+
+      return fields
+        .filter((field) => field.updateable)
+        .map((field) => ({
+          name: field.name,
+          label: field.label,
+          type: field.type,
+        }));
+    } catch (e) {
+      log.error(`Error getting fields for object ${sobject} with error ${e}`);
+      return [];
+    }
+  }
+
+  /**
    * Filters records in-memory based on pre-validated field rules.
    * Field rule values are expected to already be present on the records
    * (included in the original SOQL SELECT).
@@ -1248,7 +1284,6 @@ class SalesforceCRMService implements CRM {
       return true;
     });
   }
-
   private async checkRecordOwnerNameFromRecordId(id: string, newOwnerId: string) {
     const conn = await this.conn;
     const appOptions = this.getAppOptions();
