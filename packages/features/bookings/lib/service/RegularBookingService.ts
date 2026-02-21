@@ -82,6 +82,7 @@ import { getTranslation } from "@calcom/lib/server/i18n";
 import { getTimeFormatStringFromUserTimeFormat } from "@calcom/lib/timeFormat";
 import { distributedTracing } from "@calcom/lib/tracing/factory";
 import type { PrismaClient } from "@calcom/prisma";
+import prisma from "@calcom/prisma";
 import type { AssignmentReasonEnum, DestinationCalendar, Prisma, User } from "@calcom/prisma/client";
 import {
   BookingStatus,
@@ -287,6 +288,7 @@ export const buildEventForTeamEventType = async ({
   organizerUser,
   schedulingType,
   team,
+  optionalGuestUserIds,
 }: {
   existingEvent: Partial<CalendarEvent>;
   users: (Pick<User, "id" | "name" | "timeZone" | "locale" | "email"> & {
@@ -299,6 +301,7 @@ export const buildEventForTeamEventType = async ({
     id: number;
     name: string;
   } | null;
+  optionalGuestUserIds?: number[];
 }) => {
   // not null assertion.
   if (!schedulingType) {
@@ -334,10 +337,57 @@ export const buildEventForTeamEventType = async ({
           translate: await getTranslation(user.locale ?? "en", "common"),
           locale: user.locale ?? "en",
         },
+        optional: false,
       };
     });
 
   const teamMembers = await Promise.all(teamMemberPromises);
+
+  // Add optional guests if provided (they won't be checked for conflicts)
+  if (optionalGuestUserIds && optionalGuestUserIds.length > 0 && team?.id) {
+    // De-duplicate: filter out IDs that are already in teamMembers
+    const existingTeamMemberIds = new Set(teamMembers.map((member) => member.id));
+    const uniqueOptionalGuestIds = optionalGuestUserIds.filter((id) => !existingTeamMemberIds.has(id));
+
+    if (uniqueOptionalGuestIds.length > 0) {
+      const optionalGuestUsers = await prisma.user.findMany({
+        where: {
+          id: { in: uniqueOptionalGuestIds },
+          NOT: { email: organizerUser.email },
+          teams: {
+            some: {
+              teamId: team.id,
+              accepted: true,
+            },
+          },
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          timeZone: true,
+          locale: true,
+        },
+      });
+
+      const optionalGuestPromises = optionalGuestUsers.map(async (user) => ({
+        id: user.id,
+        email: user.email,
+        name: user.name ?? "",
+        firstName: "",
+        lastName: "",
+        timeZone: user.timeZone,
+        language: {
+          translate: await getTranslation(user.locale ?? "en", "common"),
+          locale: user.locale ?? "en",
+        },
+        optional: true,
+      }));
+
+      const optionalGuests = await Promise.all(optionalGuestPromises);
+      teamMembers.push(...optionalGuests);
+    }
+  }
 
   const updatedEvt = CalendarEventBuilder.fromEvent(evt)
     ?.withDestinationCalendar([...(evt.destinationCalendar ?? []), ...teamDestinationCalendars])
@@ -1604,6 +1654,7 @@ async function handler(
       users,
       team: eventType.team,
       organizerUser,
+      optionalGuestUserIds: eventType.optionalGuestTeamMemberIds || [],
     });
 
     if (!teamEvt) {
