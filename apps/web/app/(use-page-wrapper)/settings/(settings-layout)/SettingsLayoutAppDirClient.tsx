@@ -1,16 +1,8 @@
 "use client";
 
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@radix-ui/react-collapsible";
-import { useSession } from "next-auth/react";
-import Image from "next/image";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import type { ComponentProps } from "react";
-import React, { useEffect, useState, useMemo } from "react";
-
 import { checkAdminOrOwner } from "@calcom/features/auth/lib/checkAdminOrOwner";
-import { useOrgBranding } from "@calcom/features/ee/organizations/context/provider";
 import type { OrganizationBranding } from "@calcom/features/ee/organizations/context/provider";
+import { useOrgBranding } from "@calcom/features/ee/organizations/context/provider";
 import {
   HAS_ORG_OPT_IN_FEATURES,
   HAS_TEAM_OPT_IN_FEATURES,
@@ -31,11 +23,17 @@ import { Badge } from "@calcom/ui/components/badge";
 import { Button } from "@calcom/ui/components/button";
 import { ErrorBoundary } from "@calcom/ui/components/errorBoundary";
 import { Icon } from "@calcom/ui/components/icon";
-import { ArrowLeftIcon, ChevronDownIcon, ChevronRightIcon } from "@coss/ui/icons";
 import type { VerticalTabItemProps } from "@calcom/ui/components/navigation";
 import { VerticalTabItem } from "@calcom/ui/components/navigation";
 import { Skeleton } from "@calcom/ui/components/skeleton";
-
+import { ArrowLeftIcon, ChevronDownIcon, ChevronRightIcon } from "@coss/ui/icons";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@radix-ui/react-collapsible";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import type { ComponentProps } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Shell from "~/shell/Shell";
 
 const getTabs = (orgBranding: OrganizationBranding | null) => {
@@ -78,7 +76,10 @@ const getTabs = (orgBranding: OrganizationBranding | null) => {
         {
           name: "push_notifications",
           href: "/settings/my-account/push-notifications",
-          trackingMetadata: { section: "my_account", page: "push_notifications" },
+          trackingMetadata: {
+            section: "my_account",
+            page: "push_notifications",
+          },
         },
         ...(HAS_USER_OPT_IN_FEATURES
           ? [
@@ -94,7 +95,7 @@ const getTabs = (orgBranding: OrganizationBranding | null) => {
       ],
     },
     {
-      name: "security",
+      name: "privacy_and_security",
       href: "/settings/security",
       icon: "key",
       children: [
@@ -194,7 +195,10 @@ const getTabs = (orgBranding: OrganizationBranding | null) => {
         {
           name: "privacy_and_security",
           href: "/settings/organizations/privacy",
-          trackingMetadata: { section: "organization", page: "privacy_and_security" },
+          trackingMetadata: {
+            section: "organization",
+            page: "privacy_and_security",
+          },
         },
         {
           name: "SSO",
@@ -306,7 +310,7 @@ const getTabs = (orgBranding: OrganizationBranding | null) => {
   ];
 
   for (const tab of tabs) {
-    if (tab.name === "security" && !HOSTED_CAL_FEATURES) {
+    if (tab.name === "privacy_and_security" && !HOSTED_CAL_FEATURES) {
       tab.children?.push({
         name: "sso_configuration",
         href: "/settings/security/sso",
@@ -362,7 +366,9 @@ const useTabs = ({
   permissions?: SettingsPermissions;
 }) => {
   const session = useSession();
-  const { data: user } = trpc.viewer.me.get.useQuery({ includePasswordAdded: true });
+  const { data: user } = trpc.viewer.me.get.useQuery({
+    includePasswordAdded: true,
+  });
   const orgBranding = useOrgBranding();
   const isAdmin = session.data?.user.role === UserPermissionRole.ADMIN;
 
@@ -393,7 +399,10 @@ const useTabs = ({
           newArray.push({
             name: "delegation_credential",
             href: "/settings/organizations/delegation-credential",
-            trackingMetadata: { section: "organization", page: "delegation_credential" },
+            trackingMetadata: {
+              section: "organization",
+              page: "delegation_credential",
+            },
           });
         }
 
@@ -403,7 +412,10 @@ const useTabs = ({
             newArray.push({
               name: "roles_and_permissions",
               href: "/settings/organizations/roles",
-              trackingMetadata: { section: "organization", page: "roles_and_permissions" },
+              trackingMetadata: {
+                section: "organization",
+                page: "roles_and_permissions",
+              },
             });
           }
 
@@ -475,7 +487,7 @@ const BackButtonInSidebar = ({ name }: { name: string }) => {
   return (
     <Link
       href="/event-types"
-      className="hover:bg-subtle todesktop:mt-10 [&[aria-current='page']]:bg-emphasis [&[aria-current='page']]:text-emphasis group-hover:text-default text-emphasis group my-6 flex h-6 max-h-6 w-full flex-row items-center rounded-md px-3 py-2 text-sm font-medium leading-4 transition"
+      className="hover:bg-subtle [&[aria-current='page']]:bg-emphasis [&[aria-current='page']]:text-emphasis group-hover:text-default text-emphasis group flex h-6 max-h-6 flex-row items-center rounded-md py-2 text-sm font-medium leading-4 transition"
       data-testid={`vertical-tab-${name}`}>
       <ArrowLeftIcon className="h-4 w-4 stroke-[2px] ltr:mr-[10px] rtl:ml-[10px] rtl:rotate-180 md:mt-0" />
       <Skeleton title={name} as="p" className="min-h-4 max-w-36 truncate" loadingClassName="ms-3">
@@ -516,7 +528,11 @@ const TeamRolesNavItem = ({
     <VerticalTabItem
       name={t("roles_and_permissions")}
       href={`/settings/teams/${team.id}/roles`}
-      trackingMetadata={{ section: "team", page: "roles_and_permissions", teamId: team.id }}
+      trackingMetadata={{
+        section: "team",
+        page: "roles_and_permissions",
+        teamId: team.id,
+      }}
       textClassNames="px-3 text-emphasis font-medium text-sm"
       disableChevron
     />
@@ -629,7 +645,11 @@ const TeamListCollapsible = ({ teamFeatures }: { teamFeatures?: Record<number, T
                     <VerticalTabItem
                       name={t("profile")}
                       href={`/settings/teams/${team.id}/profile`}
-                      trackingMetadata={{ section: "team", page: "profile", teamId: team.id }}
+                      trackingMetadata={{
+                        section: "team",
+                        page: "profile",
+                        teamId: team.id,
+                      }}
                       textClassNames="px-3 text-emphasis font-medium text-sm"
                       className="px-2! me-5 h-7 w-auto"
                       disableChevron
@@ -638,7 +658,11 @@ const TeamListCollapsible = ({ teamFeatures }: { teamFeatures?: Record<number, T
                   <VerticalTabItem
                     name={t("members")}
                     href={`/settings/teams/${team.id}/members`}
-                    trackingMetadata={{ section: "team", page: "members", teamId: team.id }}
+                    trackingMetadata={{
+                      section: "team",
+                      page: "members",
+                      teamId: team.id,
+                    }}
                     textClassNames="px-3 text-emphasis font-medium text-sm"
                     className="px-2! me-5 h-7 w-auto"
                     disableChevron
@@ -647,7 +671,7 @@ const TeamListCollapsible = ({ teamFeatures }: { teamFeatures?: Record<number, T
                   <TeamRolesNavItem team={team} teamFeatures={teamFeatures} />
                   {(checkAdminOrOwner(team.role) ||
                     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-                    // @ts-ignore this exists wtf?
+                    // @ts-expect-error this exists wtf?
                     (team.isOrgAdmin && team.isOrgAdmin)) && (
                     <>
                       {/* TODO */}
@@ -661,7 +685,11 @@ const TeamListCollapsible = ({ teamFeatures }: { teamFeatures?: Record<number, T
                         name={t("appearance")}
                         href={`/settings/teams/${team.id}/appearance`}
                         textClassNames="px-3 text-emphasis font-medium text-sm"
-                        trackingMetadata={{ section: "team", page: "appearance", teamId: team.id }}
+                        trackingMetadata={{
+                          section: "team",
+                          page: "appearance",
+                          teamId: team.id,
+                        }}
                         className="px-2! me-5 h-7 w-auto"
                         disableChevron
                       />
@@ -670,7 +698,11 @@ const TeamListCollapsible = ({ teamFeatures }: { teamFeatures?: Record<number, T
                           name={t("features")}
                           href={`/settings/teams/${team.id}/features`}
                           textClassNames="px-3 text-emphasis font-medium text-sm"
-                          trackingMetadata={{ section: "team", page: "features", teamId: team.id }}
+                          trackingMetadata={{
+                            section: "team",
+                            page: "features",
+                            teamId: team.id,
+                          }}
                           className="px-2! me-5 h-7 w-auto"
                           disableChevron
                         />
@@ -682,7 +714,11 @@ const TeamListCollapsible = ({ teamFeatures }: { teamFeatures?: Record<number, T
                             name={t("billing")}
                             href={`/settings/teams/${team.id}/billing`}
                             textClassNames="px-3 text-emphasis font-medium text-sm"
-                            trackingMetadata={{ section: "team", page: "billing", teamId: team.id }}
+                            trackingMetadata={{
+                              section: "team",
+                              page: "billing",
+                              teamId: team.id,
+                            }}
                             className="px-2! me-5 h-7 w-auto"
                             disableChevron
                           />
@@ -692,7 +728,11 @@ const TeamListCollapsible = ({ teamFeatures }: { teamFeatures?: Record<number, T
                         name={t("settings")}
                         href={`/settings/teams/${team.id}/settings`}
                         textClassNames="px-3 text-emphasis font-medium text-sm"
-                        trackingMetadata={{ section: "team", page: "settings", teamId: team.id }}
+                        trackingMetadata={{
+                          section: "team",
+                          page: "settings",
+                          teamId: team.id,
+                        }}
                         className="px-2! me-5 h-7 w-auto"
                         disableChevron
                       />
@@ -773,7 +813,10 @@ const SettingsSidebarContainer = ({
 
   return (
     <nav
-      style={{ maxHeight: `calc(100vh - ${bannersHeight}px)`, top: `${bannersHeight}px` }}
+      style={{
+        maxHeight: `calc(100vh - ${bannersHeight}px)`,
+        top: `${bannersHeight}px`,
+      }}
       className={classNames(
         "no-scrollbar bg-cal-muted stack-y-1 fixed bottom-0 left-0 top-0 z-20 flex max-h-screen w-56 flex-col overflow-x-hidden overflow-y-scroll px-2 pb-3 transition-transform max-lg:z-10 lg:sticky lg:flex",
         className,
@@ -783,7 +826,15 @@ const SettingsSidebarContainer = ({
       )}
       aria-label={t("settings_navigation")}>
       <>
-        <BackButtonInSidebar name={t("back")} />
+        <div className="todesktop:mt-10 my-6 flex items-center px-3">
+          <BackButtonInSidebar name={t("back")} />
+          <Link
+            href="/settings"
+            className="hover:bg-subtle text-emphasis ml-auto flex h-6 w-6 items-center justify-center rounded-md transition"
+            aria-label={t("settings_home")}>
+            <Icon name="house" className="h-4 w-4 stroke-[2px]" />
+          </Link>
+        </div>
         {tabsWithPermissions.map((tab) => {
           return (
             <React.Fragment key={tab.href}>
@@ -866,7 +917,10 @@ const SettingsSidebarContainer = ({
                       <VerticalTabItem
                         name={t("add_a_team")}
                         href={`${WEBAPP_URL}/settings/teams/new`}
-                        trackingMetadata={{ section: "team", page: "add_a_team" }}
+                        trackingMetadata={{
+                          section: "team",
+                          page: "add_a_team",
+                        }}
                         textClassNames="px-3 items-center mt-2 text-emphasis font-medium text-sm"
                         className="px-2! me-5 h-7 w-auto"
                         icon="plus"
@@ -1092,7 +1146,11 @@ function SettingsLayoutAppDirClient({ children, teamFeatures, permissions, ...re
       }>
       <div className="*:flex-1 flex flex-1">
         <div
-          className={classNames("mx-auto max-w-full justify-center lg:max-w-3xl", rest.containerClassName)}>
+          className={classNames(
+            "mx-auto max-w-full justify-center",
+            pathname === "/settings" ? "px-4" : "lg:max-w-3xl",
+            rest.containerClassName
+          )}>
           <ErrorBoundary>{children}</ErrorBoundary>
         </div>
       </div>
