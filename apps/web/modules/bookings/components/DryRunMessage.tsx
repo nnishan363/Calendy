@@ -1,9 +1,8 @@
-import { useState } from "react";
-
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { InfoIcon } from "@coss/ui/icons";
+import { useState } from "react";
 
-export const DryRunMessage = ({ isEmbed }: { isEmbed?: boolean }) => {
+export const DryRunMessage = () => {
   const { t } = useLocale();
   const [isVisible, setIsVisible] = useState(true);
 
@@ -12,9 +11,7 @@ export const DryRunMessage = ({ isEmbed }: { isEmbed?: boolean }) => {
   return (
     <div
       onClick={() => setIsVisible(false)}
-      className={`bg-default border-subtle fixed left-1/2 ${
-        !isEmbed ? "top-4" : "top-0"
-      } z-50 -translate-x-1/2 transform cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm shadow-md`}>
+      className="bg-default border-subtle cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm shadow-md">
       <div className="flex items-center gap-3">
         <div className="relative">
           <InfoIcon className="h-5 w-5 text-orange-500" />
