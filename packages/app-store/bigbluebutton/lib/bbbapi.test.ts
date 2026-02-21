@@ -344,6 +344,26 @@ describe("assertSafeResolvedIp", () => {
   it("rejects feff::1 (upper bound of deprecated site-local fec0::/10)", () => {
     expect(() => assertSafeResolvedIp("feff::1")).toThrow(/Private|internal/i);
   });
+
+  // ── Cloud metadata IPs — public but explicitly blocked ────────────────────
+  // These IPs are NOT in any RFC-1918 / link-local range, so the regex checks
+  // below would pass them.  assertSafeResolvedIp must block them explicitly so
+  // that a hostname which DNS-resolves to one of these IPs is rejected at the
+  // post-DNS validation step (the layer cubic flagged in round-17).
+
+  it("rejects 168.63.129.16 (Azure IMDS — public IP, not in RFC-1918 range)", () => {
+    // Azure Wire Server / IMDS endpoint: publicly routed but only reachable
+    // from within Azure VMs.  Must be blocked post-DNS to prevent SSRF via a
+    // hostname that resolves to this address.
+    expect(() => assertSafeResolvedIp("168.63.129.16")).toThrow(/metadata|not allowed/i);
+  });
+
+  it("rejects 100.100.100.200 (Alibaba Cloud ECS metadata — CGNAT range, may bypass range checks)", () => {
+    // Alibaba Cloud metadata endpoint lives in 100.64.0.0/10 (RFC 6598 CGNAT),
+    // which is NOT RFC-1918 and is not matched by the privateIPv4Ranges regexes.
+    // Must be blocked explicitly here so DNS-resolved addresses are validated.
+    expect(() => assertSafeResolvedIp("100.100.100.200")).toThrow(/metadata|not allowed/i);
+  });
 });
 
 // ─── resolveAndValidateAddresses — DNS rebinding + all-records protection ────

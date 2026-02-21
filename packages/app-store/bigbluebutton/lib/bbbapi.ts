@@ -19,6 +19,29 @@ import * as https from "https";
 export function assertSafeResolvedIp(ip: string): void {
   const normalized = ip.toLowerCase();
 
+  // ── Cloud metadata IPs that are NOT caught by private-range checks ────────
+  // These IPs are publicly routable (not RFC 1918 / link-local) but are used
+  // exclusively as cloud platform metadata endpoints.  They must be blocked
+  // explicitly here, because regex-based range checks below will NOT catch them:
+  //
+  //   168.63.129.16   — Azure IMDS / Azure Wire Server.  This is a public IP
+  //                     assigned by Microsoft; it is reachable only from within
+  //                     Azure VMs and does not fall in any RFC-1918 range.
+  //
+  //   100.100.100.200 — Alibaba Cloud ECS metadata endpoint.  100.64.0.0/10 is
+  //                     CGNAT (RFC 6598) — shared address space that is not RFC
+  //                     1918, so it passes the private-range regexes below.  In
+  //                     self-hosted deployments the CGNAT block may be routable
+  //                     on the internal network, making this reachable.
+  //
+  // Blocking them here (after normalisation, before the range checks) ensures
+  // that a hostname which DNS-resolves to one of these IPs is rejected by
+  // assertSafeResolvedIp() — the layer that validates post-DNS addresses.
+  const blockedMetadataIPs = new Set(["168.63.129.16", "100.100.100.200"]);
+  if (blockedMetadataIPs.has(normalized)) {
+    throw new Error("Cloud metadata endpoint URLs are not allowed");
+  }
+
   // ── IPv4 loopback / private / link-local ──────────────────────────────────
   const privateIPv4Ranges = [
     /^127\./, // 127.0.0.0/8  — loopback
