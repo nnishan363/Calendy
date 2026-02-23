@@ -4,6 +4,7 @@ import {
   transformDateOverridesForAtom,
   transformWorkingHoursForAtom,
 } from "@calcom/lib/schedules/transformers";
+import { hasLockedDefaultAvailabilityRestriction } from "@calcom/lib/lockedDefaultAvailability";
 import type { PrismaClient } from "@calcom/prisma";
 import type { User } from "@calcom/prisma/client";
 
@@ -120,6 +121,9 @@ export class ScheduleRepository {
       throw new Error("UNAUTHORIZED");
     }
 
+    // Check if user is a member (not admin/owner) of any team with locked default availability
+    const lockedDefaultAvailability = await hasLockedDefaultAvailabilityRestriction(userId);
+
     const timeZone = schedule.timeZone || userTimeZone;
 
     const schedulesCount = await this.prismaClient.schedule.count({
@@ -141,6 +145,7 @@ export class ScheduleRepository {
       isLastSchedule: schedulesCount <= 1,
       readOnly: schedule.userId !== userId && !isManagedEventType,
       userId: schedule.userId,
+      lockedDefaultAvailability,
     };
   }
 
