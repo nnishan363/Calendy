@@ -191,7 +191,7 @@ async function saveBooking(
         WHERE "userId" = ${organizerUser.id}
           AND "startTime" < ${newBookingData.endTime}
           AND "endTime" > ${newBookingData.startTime}
-          AND "status" IN ('ACCEPTED'::"BookingStatus", 'PENDING'::"BookingStatus", 'AWAITING_HOST'::"BookingStatus")
+          AND "status" IN ('accepted'::"BookingStatus", 'pending'::"BookingStatus", 'awaiting_host'::"BookingStatus")
           AND "id" != ${excludeBookingId}
         FOR UPDATE
       `;
