@@ -1,8 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-
 import publicProcedure from "../../../procedures/publicProcedure";
 import { router } from "../../../trpc";
 import { ZIsAvailableInputSchema, ZIsAvailableOutputSchema } from "./isAvailable.schema";
+import { ZRecordSlotSnapshotInputSchema } from "./recordSlotSnapshot.schema";
 import { ZRemoveSelectedSlotInputSchema } from "./removeSelectedSlot.schema";
 import { ZReserveSlotInputSchema } from "./reserveSlot.schema";
 import { ZGetScheduleInputSchema } from "./types";
@@ -41,6 +41,12 @@ export const slotsRouter = router({
         ctx: { ...ctx, req: ctx.req as NextApiRequest },
         input,
       });
+    }),
+  recordSlotSnapshot: publicProcedure
+    .input(ZRecordSlotSnapshotInputSchema)
+    .mutation(async ({ input, ctx }) => {
+      const { recordSlotSnapshotHandler } = await import("./recordSlotSnapshot.handler");
+      return recordSlotSnapshotHandler({ input, ctx });
     }),
   // This endpoint has no dependencies, it doesn't need its own file
   removeSelectedSlotMark: publicProcedure
