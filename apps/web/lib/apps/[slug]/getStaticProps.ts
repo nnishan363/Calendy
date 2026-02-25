@@ -121,5 +121,6 @@ export const getStaticProps = async (slug: string) => {
     isAppDisabled: false as const,
     source: { content, data },
     data: appMeta,
+    totalInstalls: appFromDb.totalInstalls ?? 0,
   };
 };
