@@ -3,7 +3,6 @@ import type { TFunction } from "i18next";
 
 import getICalUID from "@calcom/emails/lib/getICalUID";
 import type { Booking, EventType, Prisma, Webhook, BookingReference } from "@calcom/prisma/client";
-import { WebhookVersion } from "@calcom/features/webhooks/lib/interface/IWebhookRepository";
 import { CreationSource, BookingStatus } from "@calcom/prisma/enums";
 import type { CalendarEvent, Person, VideoCallData } from "@calcom/types/Calendar";
 
@@ -190,7 +189,7 @@ export const buildWebhook = (webhook?: Partial<Webhook>): Webhook => {
     platformOAuthClientId: null,
     time: null,
     timeUnit: null,
-    version: WebhookVersion.V_2021_10_20,
+    version: "2021-10-20",
     ...webhook,
     platform: false,
   };
