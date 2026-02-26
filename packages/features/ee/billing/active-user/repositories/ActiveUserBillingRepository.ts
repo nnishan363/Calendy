@@ -241,4 +241,32 @@ export class ActiveUserBillingRepository {
       },
     });
   }
+
+  async getLastActiveAt(userId: number, email: string): Promise<Date | null> {
+    const [lastHostBooking, lastAttendeeBooking] = await Promise.all([
+      this.prismaClient.booking.findFirst({
+        where: {
+          userId,
+          status: BookingStatus.ACCEPTED,
+        },
+        orderBy: { startTime: "desc" },
+        select: { startTime: true },
+      }),
+      this.prismaClient.booking.findFirst({
+        where: {
+          attendees: { some: { email } },
+          status: BookingStatus.ACCEPTED,
+        },
+        orderBy: { startTime: "desc" },
+        select: { startTime: true },
+      }),
+    ]);
+
+    const hostTime = lastHostBooking?.startTime?.getTime() ?? 0;
+    const attendeeTime = lastAttendeeBooking?.startTime?.getTime() ?? 0;
+    const maxTime = Math.max(hostTime, attendeeTime);
+
+    if (maxTime === 0) return null;
+    return new Date(maxTime);
+  }
 }
