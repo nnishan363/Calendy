@@ -1,4 +1,4 @@
-import { SeatChangeTrackingService } from "@calcom/features/ee/billing/service/seatTracking/SeatChangeTrackingService";
+import { getSeatChangeTrackingService } from "@calcom/features/ee/billing/di/containers/SeatChangeTrackingService";
 import { getParsedTeam } from "@calcom/features/ee/teams/lib/getParsedTeam";
 import {
   createMemberships,
@@ -389,7 +389,7 @@ export async function createNewUsersConnectToOrgIfExists({
   );
 
   if (createdUsers.length > 0) {
-    const seatTracker = new SeatChangeTrackingService();
+    const seatTracker = getSeatChangeTrackingService();
     const trackingTeamId = parentId ?? teamId;
     await seatTracker.logSeatAddition({
       teamId: trackingTeamId,
@@ -701,7 +701,7 @@ export async function handleExistingUsersInvites({
     );
 
     if (!team.parentId && existingUsersWithMembershipsNew.length > 0) {
-      const seatTracker = new SeatChangeTrackingService();
+      const seatTracker = getSeatChangeTrackingService();
       await seatTracker.logSeatAddition({
         teamId: team.id,
         seatCount: existingUsersWithMembershipsNew.length,

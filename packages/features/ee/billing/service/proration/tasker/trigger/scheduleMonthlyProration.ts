@@ -14,10 +14,10 @@ export const scheduleMonthlyProration = schedules.task({
     const { subMonths } = await import("date-fns");
     const { TriggerDevLogger } = await import("@calcom/lib/triggerDevLogger");
     const { formatMonthKey, isValidMonthKey } = await import("@calcom/features/ee/billing/lib/month-key");
-    const { MonthlyProrationTeamRepository } = await import(
-      "@calcom/features/ee/billing/repository/proration/MonthlyProrationTeamRepository"
-    );
     const { getFeaturesRepository } = await import("@calcom/features/di/containers/FeaturesRepository");
+    const { getMonthlyProrationTeamRepository } = await import(
+      "@calcom/features/ee/billing/di/containers/MonthlyProrationTeamRepository"
+    );
     const triggerDevLogger = new TriggerDevLogger();
     const log = triggerDevLogger.getSubLogger({
       name: "MonthlyProrationSchedule",
@@ -47,7 +47,7 @@ export const scheduleMonthlyProration = schedules.task({
 
     log.info(`Starting monthly proration for ${monthKey}`);
 
-    const teamRepository = new MonthlyProrationTeamRepository();
+    const teamRepository = getMonthlyProrationTeamRepository();
     const teamIdsList = await teamRepository.getAnnualTeamsWithSeatChanges(monthKey);
 
     if (teamIdsList.length === 0) {
