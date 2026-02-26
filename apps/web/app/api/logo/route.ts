@@ -55,6 +55,7 @@ type LogoType =
 
 type LogoTypeDefinition = {
   fallback: string;
+  staticPath: string;
   w?: number;
   h?: number;
   source: "appLogo" | "appIconLogo";
@@ -63,44 +64,52 @@ type LogoTypeDefinition = {
 const logoDefinitions: Record<LogoType, LogoTypeDefinition> = {
   logo: {
     fallback: `${WEBAPP_URL}${LOGO}`,
+    staticPath: LOGO,
     source: "appLogo",
   },
   icon: {
     fallback: `${WEBAPP_URL}${LOGO_ICON}`,
+    staticPath: LOGO_ICON,
     source: "appIconLogo",
   },
   "favicon-16": {
     fallback: `${WEBAPP_URL}${FAVICON_16}`,
+    staticPath: FAVICON_16,
     w: 16,
     h: 16,
     source: "appIconLogo",
   },
   "favicon-32": {
     fallback: `${WEBAPP_URL}${FAVICON_32}`,
+    staticPath: FAVICON_32,
     w: 32,
     h: 32,
     source: "appIconLogo",
   },
   "apple-touch-icon": {
     fallback: `${WEBAPP_URL}${APPLE_TOUCH_ICON}`,
+    staticPath: APPLE_TOUCH_ICON,
     w: 180,
     h: 180,
     source: "appLogo",
   },
   mstile: {
     fallback: `${WEBAPP_URL}${MSTILE_ICON}`,
+    staticPath: MSTILE_ICON,
     w: 150,
     h: 150,
     source: "appLogo",
   },
   "android-chrome-192": {
     fallback: `${WEBAPP_URL}${ANDROID_CHROME_ICON_192}`,
+    staticPath: ANDROID_CHROME_ICON_192,
     w: 192,
     h: 192,
     source: "appLogo",
   },
   "android-chrome-256": {
     fallback: `${WEBAPP_URL}${ANDROID_CHROME_ICON_256}`,
+    staticPath: ANDROID_CHROME_ICON_256,
     w: 256,
     h: 256,
     source: "appLogo",
@@ -161,17 +170,16 @@ async function getTeamLogos(subdomain: string, isValidOrgDomain: boolean) {
   }
 }
 
+function shouldUseDefaultLogo(subdomain: string | undefined): boolean {
+  return IS_SELF_HOSTED || !subdomain || SYSTEM_SUBDOMAINS.includes(subdomain);
+}
+
 /**
  * This API endpoint is used to serve the logo associated with a team if no logo is found we serve our default logo
  */
 async function getHandler(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const parsedQuery = logoApiSchema.parse(Object.fromEntries(searchParams.entries()));
-
-  // Create a legacy request object for compatibility
-  const legacyReq = buildLegacyRequest(await headers(), await cookies());
-  const { isValidOrgDomain } = orgDomainConfig(legacyReq);
-
   const hostname = request.headers.get("host");
   if (!hostname) {
     return NextResponse.json({ error: "No hostname" }, { status: 400 });
@@ -183,11 +191,23 @@ async function getHandler(request: NextRequest) {
   }
 
   const [subdomain] = domains;
-  const teamLogos = await getTeamLogos(subdomain, isValidOrgDomain);
 
   // Resolve all icon types to team logos, falling back to Cal.com defaults.
   const type: LogoType = parsedQuery?.type && isValidLogoType(parsedQuery.type) ? parsedQuery.type : "logo";
   const logoDefinition = logoDefinitions[type];
+  if (shouldUseDefaultLogo(subdomain)) {
+    return NextResponse.redirect(new URL(logoDefinition.staticPath, request.url), { status: 302 });
+  }
+
+  // Create a legacy request object for compatibility with the legacy request object
+  const legacyReq = buildLegacyRequest(await headers(), await cookies());
+  const { isValidOrgDomain } = orgDomainConfig(legacyReq);
+
+  const teamLogos = await getTeamLogos(subdomain, isValidOrgDomain);
+  if (!teamLogos[logoDefinition.source]) {
+    return NextResponse.redirect(new URL(logoDefinition.staticPath, request.url), { status: 302 });
+  }
+
   const filteredLogo = teamLogos[logoDefinition.source] ?? logoDefinition.fallback;
 
   try {
