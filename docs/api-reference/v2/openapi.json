@@ -18620,6 +18620,44 @@
         },
         "required": ["type", "label", "placeholder"]
       },
+      "SplitNameDefaultFieldInput_2024_06_14": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "splitName",
+            "description": "only allowed value for type is `splitName`. Used to have 2 booking fields - 1 for first name and 1 for last name."
+          },
+          "firstNameLabel": {
+            "type": "string"
+          },
+          "firstNamePlaceholder": {
+            "type": "string"
+          },
+          "lastNameLabel": {
+            "type": "string"
+          },
+          "lastNamePlaceholder": {
+            "type": "string"
+          },
+          "lastNameRequired": {
+            "type": "boolean",
+            "description": "First name field is required but last name field is not by default."
+          },
+          "disableOnPrefill": {
+            "type": "boolean",
+            "description": "Disable this booking field if the URL contains query parameter with key equal to the slug and prefill it with the provided value.      For example, if URL contains query parameter `&firstName=bob&lastName=jones`,      the first name and last name fields will be prefilled with this value and disabled. In case of Booker atom need to pass 'firstName' and 'lastName' to defaultFormValues prop e.g. `defaultFormValues={{firstName: 'bob', lastName: 'doe'}}` or pass 'name' prop but as a string containing name and surname e.g. `defaultFormValues={{name: 'bob doe'}}`.  See guide https://cal.com/docs/platform/guides/booking-fields"
+          }
+        },
+        "required": [
+          "type",
+          "firstNameLabel",
+          "firstNamePlaceholder",
+          "lastNameLabel",
+          "lastNamePlaceholder",
+          "lastNameRequired"
+        ]
+      },
       "EmailDefaultFieldInput_2024_06_14": {
         "type": "object",
         "properties": {
@@ -18896,6 +18934,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/NameDefaultFieldInput_2024_06_14"
+                },
+                {
+                  "$ref": "#/components/schemas/SplitNameDefaultFieldInput_2024_06_14"
                 },
                 {
                   "$ref": "#/components/schemas/EmailDefaultFieldInput_2024_06_14"
@@ -21016,6 +21057,9 @@
                   "$ref": "#/components/schemas/NameDefaultFieldInput_2024_06_14"
                 },
                 {
+                  "$ref": "#/components/schemas/SplitNameDefaultFieldInput_2024_06_14"
+                },
+                {
                   "$ref": "#/components/schemas/EmailDefaultFieldInput_2024_06_14"
                 },
                 {
@@ -22719,6 +22763,9 @@
                   "$ref": "#/components/schemas/NameDefaultFieldInput_2024_06_14"
                 },
                 {
+                  "$ref": "#/components/schemas/SplitNameDefaultFieldInput_2024_06_14"
+                },
+                {
                   "$ref": "#/components/schemas/EmailDefaultFieldInput_2024_06_14"
                 },
                 {
@@ -23265,6 +23312,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/NameDefaultFieldInput_2024_06_14"
+                },
+                {
+                  "$ref": "#/components/schemas/SplitNameDefaultFieldInput_2024_06_14"
                 },
                 {
                   "$ref": "#/components/schemas/EmailDefaultFieldInput_2024_06_14"
