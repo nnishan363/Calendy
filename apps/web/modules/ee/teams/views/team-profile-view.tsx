@@ -101,9 +101,9 @@ const ProfileView = () => {
 
   const permalink = team
     ? `${getTeamUrlSync({
-        orgSlug: team.parent ? team.parent.slug : null,
-        teamSlug: team.slug,
-      })}`
+      orgSlug: team.parent ? team.parent.slug : null,
+      teamSlug: team.slug,
+    })}`
     : "";
 
   const isBioEmpty = !team || !team.bio || !team.bio.replace("<p><br></p>", "").length;
@@ -176,9 +176,9 @@ const ProfileView = () => {
             )}
           </div>
           <div>
-            <Link href={permalink} passHref={true} target="_blank">
-              <LinkIconButton Icon="external-link">{t("preview")}</LinkIconButton>
-            </Link>
+            <LinkIconButton href={permalink} target="_blank" rel="noopener noreferrer" Icon="external-link">
+              {t("preview")}
+            </LinkIconButton>
             <LinkIconButton
               Icon="link"
               onClick={() => {
