@@ -57,10 +57,17 @@ async function syncCustomAttributesToUser({
 }
 
 const handleUserEvents = async (event: DirectorySyncEvent, organizationId: number) => {
-  log.debug("called", safeStringify(event));
   const directoryId = event.directory_id;
   const eventData = event.data as User;
   const userEmail = eventData.email;
+  log.info(
+    safeStringify({
+      action: event.event,
+      orgId: organizationId,
+      directoryId,
+      active: eventData.active,
+    })
+  );
   // Check if user exists in DB
   const user = await prisma.user.findUnique({
     where: {
@@ -83,6 +90,13 @@ const handleUserEvents = async (event: DirectorySyncEvent, organizationId: numbe
     }
     if (eventData.active) {
       if (await new UserRepository(prisma).isAMemberOfOrganization({ user, organizationId })) {
+        log.info(
+          safeStringify({
+            action: "user.attributes_sync",
+            orgId: organizationId,
+            userId: user.id,
+          })
+        );
         await syncCustomAttributesToUser({
           event,
           userEmail,
@@ -90,7 +104,13 @@ const handleUserEvents = async (event: DirectorySyncEvent, organizationId: numbe
           directoryId,
         });
       } else {
-        // If data.active is true then provision the user into the org
+        log.info(
+          safeStringify({
+            action: "user.invited_to_org",
+            orgId: organizationId,
+            userId: user.id,
+          })
+        );
         const addedUser = await inviteExistingUserToOrg({
           user: user as UserWithMembership,
           org,
@@ -114,7 +134,13 @@ const handleUserEvents = async (event: DirectorySyncEvent, organizationId: numbe
         });
       }
     } else {
-      // If data.active is false then remove the user from the org
+      log.info(
+        safeStringify({
+          action: "user.removed_from_org",
+          orgId: organizationId,
+          userId: user.id,
+        })
+      );
       await removeUserFromOrg({
         userId: user.id,
         orgId: organizationId,
@@ -122,6 +148,12 @@ const handleUserEvents = async (event: DirectorySyncEvent, organizationId: numbe
     }
     // If user is not in DB, create user and add to the org
   } else {
+    log.info(
+      safeStringify({
+        action: "user.created_and_added_to_org",
+        orgId: organizationId,
+      })
+    );
     const createUsersAndConnectToOrgProps = {
       emailsToCreate: [userEmail],
       identityProvider: IdentityProvider.CAL,
