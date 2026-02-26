@@ -41,6 +41,8 @@ const tasks: Record<TaskTypes, () => Promise<TaskHandler>> = {
   cancelProrationReminder: () =>
     import("./cancelProrationReminder").then((module) => module.cancelProrationReminder),
   bookingAudit: () => import("./bookingAudit").then((module) => module.bookingAudit),
+  cancelAbandonedStripePayment: () =>
+    import("./cancelAbandonedStripePayment").then((module) => module.cancelAbandonedStripePayment),
   webhookDelivery: () => import("./webhookDelivery").then((module) => module.webhookDelivery),
 };
 

@@ -402,6 +402,22 @@ class StripePaymentService implements IAbstractPaymentService {
         referenceUid: booking.uid,
       }
     );
+
+    // Schedule automatic cancellation of booking if payment is not completed
+    const ABANDONED_PAYMENT_CANCEL_MINUTES = 30;
+    const scheduledCancelAt = dayjs().add(ABANDONED_PAYMENT_CANCEL_MINUTES, "minutes").toDate();
+
+    await tasker.create(
+      "cancelAbandonedStripePayment",
+      {
+        bookingId: booking.id,
+        paymentId: paymentData.id,
+      },
+      {
+        scheduledAt: scheduledCancelAt,
+        referenceUid: `${booking.uid}-cancel`,
+      }
+    );
   }
 
   async deletePayment(paymentId: Payment["id"]): Promise<boolean> {

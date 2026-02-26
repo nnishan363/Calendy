@@ -45,6 +45,9 @@ type TaskPayloads = {
   sendAwaitingPaymentEmail: z.infer<
     typeof import("./tasks/sendAwaitingPaymentEmail").sendAwaitingPaymentEmailPayloadSchema
   >;
+  cancelAbandonedStripePayment: z.infer<
+    typeof import("./tasks/cancelAbandonedStripePayment").cancelAbandonedStripePaymentPayloadSchema
+  >;
   sendProrationInvoiceEmail: z.infer<
     typeof import("./tasks/sendProrationInvoiceEmail").sendProrationInvoiceEmailPayloadSchema
   >;
