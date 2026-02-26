@@ -6,6 +6,7 @@ import { onSubmissionOfFormResponse } from "@calcom/app-store/routing-forms/lib/
 import { getResponseToStore } from "@calcom/app-store/routing-forms/lib/getResponseToStore";
 import { getSerializableForm } from "@calcom/app-store/routing-forms/lib/getSerializableForm";
 import { PrismaPendingRoutingTraceRepository } from "@calcom/features/routing-trace/repositories/PrismaPendingRoutingTraceRepository";
+import { getSubmitterEmail } from "@calcom/features/tasker/tasks/triggerFormSubmittedNoEvent/formSubmissionValidation";
 import logger from "@calcom/lib/logger";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { RoutingFormResponseRepository } from "@calcom/features/routing-forms/repositories/RoutingFormResponseRepository";
@@ -50,6 +51,8 @@ export const queuedResponseHandler = async ({
     fieldsResponses: params,
   });
 
+  const submitterEmail = getSubmitterEmail(response) ?? null;
+
   const formResponse = await formResponseRepo.recordFormResponse({
     formId: queuedFormResponse.formId,
     queuedFormResponseId: queuedFormResponse.id,
@@ -57,6 +60,7 @@ export const queuedResponseHandler = async ({
     response,
     // We use the queuedFormResponse's chosenRouteId because that is what decided routed team members
     chosenRouteId: queuedFormResponse.chosenRouteId,
+    submitterEmail,
   });
 
   // Link the pending routing trace to the new formResponseId so it can be found when booking is created

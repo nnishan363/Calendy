@@ -8,6 +8,7 @@ import { RouteActionType } from "@calcom/app-store/routing-forms/zod";
 import { RoutingFormResponseRepository } from "@calcom/features/routing-forms/repositories/RoutingFormResponseRepository";
 import type { RoutingFormTraceService } from "@calcom/features/routing-trace/domains/RoutingFormTraceService";
 import type { RoutingTraceService } from "@calcom/features/routing-trace/services/RoutingTraceService";
+import { getSubmitterEmail } from "@calcom/features/tasker/tasks/triggerFormSubmittedNoEvent/formSubmissionValidation";
 import { emailSchema } from "@calcom/lib/emailSchema";
 import { HttpError } from "@calcom/lib/http-error";
 import logger from "@calcom/lib/logger";
@@ -219,11 +220,13 @@ const _handleResponse = async ({
     let dbFormResponse, queuedFormResponse;
     if (!isPreview) {
       const formResponseRepo = new RoutingFormResponseRepository(prisma);
+      const submitterEmail = getSubmitterEmail(response) ?? null;
       if (queueFormResponse) {
         queuedFormResponse = await formResponseRepo.recordQueuedFormResponse({
           formId: form.id,
           response,
           chosenRouteId,
+          submitterEmail,
           fallbackAction: fallbackAction as Prisma.InputJsonValue | null,
         });
         dbFormResponse = null;
@@ -232,6 +235,7 @@ const _handleResponse = async ({
           formId: form.id,
           response,
           chosenRouteId,
+          submitterEmail,
         });
         queuedFormResponse = null;
 

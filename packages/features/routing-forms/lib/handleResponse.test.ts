@@ -178,6 +178,7 @@ describe("handleResponse", () => {
       formId: mockForm.id,
       response: mockResponse,
       chosenRouteId: null,
+      submitterEmail: "john.doe@example.com",
     });
     expect(onSubmissionOfFormResponse).toHaveBeenCalledWith({
       form: mockForm,
@@ -215,6 +216,7 @@ describe("handleResponse", () => {
       formId: mockForm.id,
       response: mockResponse,
       chosenRouteId: null,
+      submitterEmail: "john.doe@example.com",
       fallbackAction: null,
     });
     expect(mockRoutingFormResponseRepository.recordFormResponse).not.toHaveBeenCalled();
