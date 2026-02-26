@@ -9,10 +9,13 @@ import { GetManagedOrganizationsInput_2024_08_13 } from "@/modules/organizations
 import { UpdateOrganizationInput } from "@/modules/organizations/organizations/inputs/update-managed-organization.input";
 import { ManagedOrganizationsRepository } from "@/modules/organizations/organizations/managed-organizations.repository";
 import { ManagedOrganizationsOutputService } from "@/modules/organizations/organizations/services/managed-organizations-output.service";
+import { PrismaWriteService } from "@/modules/prisma/prisma-write.service";
 import { ProfilesRepository } from "@/modules/profiles/profiles.repository";
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { MembershipRole } from "@calcom/prisma/enums";
 
 import { slugify } from "@calcom/platform-libraries";
+import { Prisma } from "@calcom/prisma/client";
 
 @Injectable()
 export class ManagedOrganizationsService {
@@ -23,7 +26,8 @@ export class ManagedOrganizationsService {
     private readonly organizationsMembershipService: OrganizationsMembershipService,
     private readonly apiKeysService: ApiKeysService,
     private readonly managedOrganizationsOutputService: ManagedOrganizationsOutputService,
-    private readonly profilesRepository: ProfilesRepository
+    private readonly profilesRepository: ProfilesRepository,
+    private readonly dbWrite: PrismaWriteService
   ) {}
 
   async createManagedOrganization(
@@ -46,60 +50,83 @@ export class ManagedOrganizationsService {
       organizationData.slug = effectiveSlug;
     }
 
-    const existingManagedOrganization =
+    return this.dbWrite.prisma.$transaction(async (prisma) => {
+     try {
+      // existingManagedOrganization is getting checked inside transaction to prevent race conditions
+      const existingManagedOrganization =
       await this.managedOrganizationsRepository.getManagedOrganizationBySlug(
         managerOrganizationId,
         effectiveSlug
       );
 
-    if (existingManagedOrganization) {
-      throw new ConflictException(
-        `Organization with slug '${organizationData.slug}' already exists. Please, either provide a different slug or change name so that the automatically generated slug is different.`
-      );
-    }
-
-    const organization = await this.managedOrganizationsRepository.createManagedOrganization(
-      managerOrganizationId,
-      {
-        ...organizationData,
-        isOrganization: true,
-        isPlatform: true,
-        metadata: organizationData.metadata,
+      if (existingManagedOrganization) {
+        throw new Error(
+          `Organization with slug '${organizationData.slug}' already exists. Please, either provide a different slug or change name so that the automatically generated slug is different.`
+        );
       }
-    );
 
-    await this.organizationsMembershipService.createOrgMembership(organization.id, {
-      userId: authUser.id,
-      accepted: true,
-      role: "OWNER",
+      const organization = await this.managedOrganizationsRepository.createManagedOrganization(
+        managerOrganizationId,
+        {
+          ...organizationData,
+          isOrganization: true,
+          isPlatform: true,
+          metadata: organizationData.metadata,
+        },
+        prisma
+      );
+
+
+      await this.organizationsMembershipService.createOrgMembership(
+        organization.id,
+        {
+          userId: authUser.id,
+          accepted: true,
+          role: MembershipRole.OWNER,
+        },
+        prisma
+      );
+
+
+      const defaultProfileUsername = `${organization.name}-${authUser.id}`;
+
+        await this.profilesRepository.createProfile(
+          organization.id,
+          authUser.id,
+          authUser.username || defaultProfileUsername,
+          prisma
+        );
+
+        await this.managedOrganizationsBillingService.createManagedOrganizationBilling(
+          managerOrganizationId,
+          organization.id,
+          prisma
+        );
+
+
+        const apiKey = await this.apiKeysService.createApiKey(authUser.id, {
+        apiKeyDaysValid,
+        apiKeyNeverExpires,
+        note: `Managed organization API key. ManagerOrgId: ${managerOrganizationId}. ManagedOrgId: ${organization.id}`,
+        teamId: organization.id
+    },         prisma);
+
+      const outputOrganization =
+        this.managedOrganizationsOutputService.getOutputManagedOrganization(organization);
+
+      return {
+        ...outputOrganization,
+        apiKey,
+      };
+     } catch (error) {
+      throw new Error(`Managed organization creation failed. ${error instanceof Error ? error.message : String(error)}`)
+     }
+    }, {
+      // @see: https://www.prisma.io/docs/orm/prisma-client/queries/transactions
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable, // optional, default defined by database configuration
+      maxWait: 5000, // default: 2000
+      timeout: 10000, // default: 5000
     });
-
-    const defaultProfileUsername = `${organization.name}-${authUser.id}`;
-    await this.profilesRepository.createProfile(
-      organization.id,
-      authUser.id,
-      authUser.username || defaultProfileUsername
-    );
-
-    await this.managedOrganizationsBillingService.createManagedOrganizationBilling(
-      managerOrganizationId,
-      organization.id
-    );
-
-    const apiKey = await this.apiKeysService.createApiKey(authUser.id, {
-      apiKeyDaysValid,
-      apiKeyNeverExpires,
-      note: `Managed organization API key. ManagerOrgId: ${managerOrganizationId}. ManagedOrgId: ${organization.id}`,
-      teamId: organization.id,
-    });
-
-    const outputOrganization =
-      this.managedOrganizationsOutputService.getOutputManagedOrganization(organization);
-
-    return {
-      ...outputOrganization,
-      apiKey,
-    };
   }
 
   private async isManagerOrganizationPlatform(managerOrganizationId: number) {

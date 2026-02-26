@@ -1,3 +1,4 @@
+import type { Prisma } from "@calcom/prisma/client";
 import { hasMinimumPlan } from "@/modules/auth/guards/billing/platform-plan.guard";
 import { orderedPlans, PlatformPlan } from "@/modules/billing/types";
 import { PrismaReadService } from "@/modules/prisma/prisma-read.service";
@@ -8,8 +9,15 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 export class ManagedOrganizationsBillingService {
   constructor(private readonly dbRead: PrismaReadService, private readonly dbWrite: PrismaWriteService) {}
 
-  async createManagedOrganizationBilling(managerOrgId: number, managedOrgId: number) {
-    const managerOrgBilling = await this.dbRead.prisma.platformBilling.findUnique({
+  async createManagedOrganizationBilling(
+    managerOrgId: number,
+    managedOrgId: number,
+    prismaTransactionClient?: Prisma.TransactionClient
+  ) {
+    const writeClient = prismaTransactionClient ?? this.dbWrite.prisma;
+    const readClient = prismaTransactionClient ?? this.dbRead.prisma;
+    
+    const managerOrgBilling = await readClient.platformBilling.findUnique({
       where: { id: managerOrgId },
     });
     if (!managerOrgBilling) {
@@ -29,7 +37,7 @@ export class ManagedOrganizationsBillingService {
       );
     }
 
-    return this.dbWrite.prisma.platformBilling.create({
+    return writeClient.platformBilling.create({
       data: {
         id: managedOrgId,
         customerId: managerOrgBilling.customerId,
