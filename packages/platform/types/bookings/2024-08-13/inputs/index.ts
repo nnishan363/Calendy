@@ -12,4 +12,6 @@ export * from "./reassign-to-user.input";
 export * from "./reschedule-booking.input";
 export * from "./reschedule-booking-input.pipe";
 export * from "./update-location.input";
+export * from "./location.input";
+export * from "./update-booking-hosts.input";
 export * from "./validators/validate-metadata";
