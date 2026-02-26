@@ -1,5 +1,5 @@
-import { RegularBookingService } from "@/lib/services/regular-booking.service";
 import { BookingEventHandlerService } from "@/lib/services/booking-event-handler.service";
+import { RegularBookingService } from "@/lib/services/regular-booking.service";
 import { PrismaFeaturesRepository } from "@/lib/repositories/prisma-features.repository";
 import { Injectable } from "@nestjs/common";
 

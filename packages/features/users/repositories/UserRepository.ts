@@ -1430,6 +1430,41 @@ export class UserRepository {
     });
   }
 
+  async findVerifiedUserByEmail({ email }: { email: string }): Promise<{
+    id: number;
+    email: string;
+    requiresBookerEmailVerification: boolean | null;
+  } | null> {
+    const normalizedEmail = email.trim().toLowerCase();
+    return this.prismaClient.user.findFirst({
+      where: {
+        OR: [
+          {
+            email: normalizedEmail,
+            emailVerified: {
+              not: null,
+            },
+          },
+          {
+            secondaryEmails: {
+              some: {
+                email: normalizedEmail,
+                emailVerified: {
+                  not: null,
+                },
+              },
+            },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        email: true,
+        requiresBookerEmailVerification: true,
+      },
+    });
+  }
+
   async lockByEmail({ email }: { email: string }) {
     await this.prismaClient.user.updateMany({
       where: { email },
