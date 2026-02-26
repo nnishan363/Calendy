@@ -7,6 +7,7 @@ import { getBookingFieldsWithSystemFields } from "@calcom/features/bookings/lib/
 import { getBookerBaseUrlSync } from "@calcom/features/ee/organizations/lib/getBookerBaseUrlSync";
 import { getSlugOrRequestedSlug } from "@calcom/features/ee/organizations/lib/orgDomains";
 import { getDefaultEvent, getUsernameList } from "@calcom/features/eventtypes/lib/defaultEvents";
+import { getResolvedBranding } from "@calcom/features/profile/lib/getBranding";
 import { PermissionCheckService } from "@calcom/features/pbac/services/permission-check.service";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { MembershipRole } from "@calcom/prisma/enums";
@@ -110,6 +111,9 @@ export const getPublicEventSelect = (fetchAllUsers: boolean) => {
         hideTeamProfileLink: true,
         parent: {
           select: {
+            brandColor: true,
+            darkBrandColor: true,
+            theme: true,
             slug: true,
             name: true,
             bannerUrl: true,
@@ -306,7 +310,6 @@ export const getPublicEvent = async (
     const defaultEvent = getDefaultEvent(eventSlug);
     let locations = defaultEvent.locations ? (defaultEvent.locations as LocationObject[]) : [];
 
-    // Get the preferred location type from the first user
     const firstUsersMetadata = userMetadataSchema.parse(users[0].metadata || {});
     const preferedLocationType = firstUsersMetadata?.defaultConferencingApp;
 
@@ -616,11 +619,13 @@ export function getProfileFromEvent(event: GetProfileFromEventInput) {
   const profile = team || nonTeamProfile;
   if (!profile) throw new Error("Event has no owner");
 
-  const styleProfile = team || event.parent?.team || nonTeamProfile;
+  const profileWithBranding = team || event.parent?.team || nonTeamProfile;
   const username = "username" in profile ? profile.username : team?.slug;
   const weekStart = hosts?.[0]?.user?.weekStart || owner?.weekStart || "Monday";
   const eventMetaData = eventTypeMetaDataSchemaWithTypedApps.parse(event.metadata || {});
   const userMetaData = userMetadataSchema.parse(profile.metadata || {});
+
+  const branding = getResolvedBranding({ team, profileWithBranding });
 
   return {
     username,
@@ -631,9 +636,9 @@ export function getProfileFromEvent(event: GetProfileFromEventInput) {
       : getUserAvatarUrl({
           avatarUrl: nonTeamProfile?.avatarUrl,
         }),
-    brandColor: styleProfile.brandColor,
-    darkBrandColor: styleProfile.darkBrandColor,
-    theme: styleProfile.theme,
+    brandColor: branding.brandColor,
+    darkBrandColor: branding.darkBrandColor,
+    theme: branding.theme,
     bookerLayouts: bookerLayoutsSchema.parse(
       eventMetaData?.bookerLayouts ||
         (userMetaData && "defaultBookerLayouts" in userMetaData ? userMetaData.defaultBookerLayouts : null)
