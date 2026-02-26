@@ -38,6 +38,7 @@ export const apiHandlers = {
   intercom: import("./intercom/api"),
   jelly: import("./jelly/api"),
   jitsivideo: import("./jitsivideo/api"),
+  kyzonspacevideo: import("./kyzonspacevideo/api"),
   larkcalendar: import("./larkcalendar/api"),
   linear: import("./linear/api"),
   make: import("./make/api"),
