@@ -48,7 +48,7 @@ export default class AttendeeVerifyEmail extends BaseEmail {
     return `
 ${subject}
 ${this.verifyAccountInput.language("verify_email_email_header")}
-${this.verifyAccountInput.language("hi_user_name", { name: this.verifyAccountInput.user.name })},
+${this.verifyAccountInput.useGenericGreeting ? this.verifyAccountInput.language("hi_there") : this.verifyAccountInput.language("hi_user_name", { name: this.verifyAccountInput.user.name ?? "" })},
 ${this.verifyAccountInput.language("verify_email_by_code_email_body")}
 ${this.verifyAccountInput.verificationEmailCode}
 ${footer}
