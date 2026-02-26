@@ -5,6 +5,12 @@ import { eventTypeAppCardZod } from "../eventTypeAppCardZod";
 export { CrmFieldType, DateFieldType, WhenToWrite } from "../_lib/crm-enums";
 export { writeToBookingEntry, writeToRecordEntrySchema } from "../_lib/crm-schemas";
 
+export const routingFormOptions = z
+  .object({
+    skipOwner: z.boolean().optional(),
+  })
+  .optional();
+
 export const appDataSchema = eventTypeAppCardZod.extend({
   ignoreGuests: z.boolean().optional(),
   skipContactCreation: z.boolean().optional(),
