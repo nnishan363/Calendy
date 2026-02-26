@@ -85,21 +85,27 @@ export class OrganizationsEventTypesService {
     return this.teamsEventTypesService.getTeamEventTypeBySlug(teamId, eventTypeSlug, hostsLimit);
   }
 
-  async getTeamEventTypes(teamId: number, sortCreatedAt?: SortOrderType): Promise<DatabaseTeamEventType[]> {
-    return await this.teamsEventTypesService.getTeamEventTypes(teamId, sortCreatedAt);
+  async getTeamEventTypes(
+    teamId: number,
+    sortCreatedAt?: SortOrderType,
+    userId?: number
+  ): Promise<DatabaseTeamEventType[]> {
+    return await this.teamsEventTypesService.getTeamEventTypes(teamId, sortCreatedAt, userId);
   }
 
   async getOrganizationsTeamsEventTypes(
     orgId: number,
     skip = 0,
     take = 250,
-    sortCreatedAt?: SortOrderType
+    sortCreatedAt?: SortOrderType,
+    includeHidden = true
   ): Promise<DatabaseTeamEventType[]> {
     return await this.organizationEventTypesRepository.getOrganizationTeamsEventTypes(
       orgId,
       skip,
       take,
-      sortCreatedAt
+      sortCreatedAt,
+      includeHidden
     );
   }
 
