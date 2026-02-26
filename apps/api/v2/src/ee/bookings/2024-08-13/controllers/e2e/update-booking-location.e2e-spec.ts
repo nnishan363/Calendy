@@ -375,6 +375,7 @@ describe("Bookings Endpoints 2024-08-13 update booking location", () => {
 
       expect(response.body.status).toEqual(ERROR_STATUS);
     });
+
   });
 
   afterAll(async () => {
