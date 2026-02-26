@@ -603,6 +603,7 @@ export async function handleWorkflowsUpdate({
         includeCalendarEvent: workflowStep.includeCalendarEvent,
         workflowStepId: workflowStep.id,
         verifiedAt: workflowStep.verifiedAt,
+        organizationId: orgId,
       });
     }
 
@@ -650,6 +651,12 @@ export async function handleWorkflowsUpdate({
       steps: {
         where: {
           action: WorkflowActions.EMAIL_HOST,
+        },
+      },
+      team: {
+        select: {
+          isOrganization: true,
+          parentId: true,
         },
       },
     },

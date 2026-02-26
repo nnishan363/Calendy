@@ -352,12 +352,19 @@ async function handler(req: NextRequest) {
             title: booking.title || booking.eventType?.title || "",
           };
 
+          // Organization accounts are allowed to use cloaked links (URL behind text)
+          // since they are paid accounts with lower spam/scam risk
+          const isOrganization = reminder.workflowStep?.workflow?.team?.isOrganization ?? false;
+          const organizationId = isOrganization
+            ? reminder.workflowStep?.workflow?.teamId
+            : reminder.workflowStep?.workflow?.team?.parentId ?? null;
+
           const customReplyTo = reminder.booking?.eventType?.customReplyToEmail;
-              const fallbackReplyTo =
-                reminder.booking?.userPrimaryEmail ?? reminder.booking?.user?.email;
-              const replyTo = reminder.booking?.eventType?.hideOrganizerEmail
-                ? customReplyTo
-                : customReplyTo ?? fallbackReplyTo;
+          const fallbackReplyTo =
+            reminder.booking?.userPrimaryEmail ?? reminder.booking?.user?.email;
+          const replyTo = reminder.booking?.eventType?.hideOrganizerEmail
+            ? customReplyTo
+            : customReplyTo ?? fallbackReplyTo;
 
           const mailData = {
             subject: emailContent.emailSubject,
@@ -374,8 +381,9 @@ async function handler(req: NextRequest) {
                 ]
               : undefined,
             sender: reminder.workflowStep.sender,
-          ...(replyTo ? { replyTo } : {}),
-        };
+            organizationId,
+            ...(replyTo ? { replyTo } : {}),
+          };
 
           if (isSendgridEnabled) {
             sendEmailPromises.push(
@@ -457,11 +465,19 @@ async function handler(req: NextRequest) {
             ? customReplyTo
             : customReplyTo || fallbackReplyTo;
 
+          // Organization accounts are allowed to use cloaked links (URL behind text)
+          // since they are paid accounts with lower spam/scam risk
+          const isOrganization = reminder.workflowStep?.workflow?.team?.isOrganization ?? false;
+          const organizationId = isOrganization
+            ? reminder.workflowStep?.workflow?.teamId
+            : reminder.workflowStep?.workflow?.team?.parentId ?? null;
+
           const mailData = {
             subject: emailContent.emailSubject,
             to: [sendTo],
             html: emailContent.emailBody,
             sender: reminder.workflowStep?.sender,
+            organizationId,
             ...(replyTo ? { replyTo } : {}),
           };
           if (isSendgridEnabled) {

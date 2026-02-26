@@ -1,18 +1,21 @@
-import type { Retell } from "retell-sdk";
-
 import type { FORM_SUBMITTED_WEBHOOK_RESPONSES } from "@calcom/app-store/routing-forms/lib/formSubmissionUtils";
 import type { WorkflowPermissions } from "@calcom/features/workflows/repositories/WorkflowPermissionsRepository";
 import type { TimeFormat } from "@calcom/lib/timeFormat";
 import type {
-  Prisma,
   Membership,
+  Prisma,
   Workflow as PrismaWorkflow,
   WorkflowStep as PrismaWorkflowStep,
 } from "@calcom/prisma/client";
-import type { TimeUnit, WorkflowTemplates, WorkflowTriggerEvents } from "@calcom/prisma/enums";
-import { WorkflowActions } from "@calcom/prisma/enums";
+import type {
+  TimeUnit,
+  WorkflowActions,
+  WorkflowTemplates,
+  WorkflowTriggerEvents,
+} from "@calcom/prisma/enums";
 import type { CalEventResponses, RecurringEvent } from "@calcom/types/Calendar";
 import type { MultiSelectCheckboxesOptionType as Option } from "@calcom/ui/components/form";
+import type { Retell } from "retell-sdk";
 import { z } from "zod";
 import { TIME_UNIT, WORKFLOW_ACTIONS, WORKFLOW_TEMPLATES, WORKFLOW_TRIGGER_EVENTS } from "./constants";
 
@@ -25,6 +28,11 @@ export type Workflow = {
   userId: number | null;
   teamId: number | null;
   steps: WorkflowStep[];
+  team?: {
+    isOrganization: boolean;
+    parentId: number | null;
+    [key: string]: unknown;
+  } | null;
 };
 
 export type WorkflowStep = {
@@ -51,6 +59,13 @@ export const ZWorkflow: z.ZodType<Workflow> = z.object({
   timeUnit: z.enum(TIME_UNIT).nullable(),
   userId: z.number().nullable(),
   teamId: z.number().nullable(),
+  team: z
+    .object({
+      isOrganization: z.boolean(),
+      parentId: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
   steps: z
     .object({
       id: z.number(),
@@ -118,6 +133,7 @@ export type BookingInfo = {
   videoCallData?: {
     url?: string;
   };
+  organizationId?: number | null;
   platformClientId?: string | null;
 };
 
