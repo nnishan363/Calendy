@@ -54,6 +54,7 @@ export class DefaultAdapterFactory implements AdapterFactory {
    * @returns
    */
   getProviders(): CalendarSubscriptionProvider[] {
+    // TODO: add "office365_calendar" once the adapter is validated in production
     const providers: CalendarSubscriptionProvider[] = ["google_calendar"];
     return providers;
   }
