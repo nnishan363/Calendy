@@ -1,9 +1,8 @@
-import { useSession } from "next-auth/react";
-
 import { appStoreMetadata } from "@calcom/app-store/appStoreMetaData";
 import dayjs from "@calcom/dayjs";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { isMac } from "@calcom/lib/isMac";
+import { markdownToSafeHTMLClient } from "@calcom/lib/markdownToSafeHTMLClient";
 import { trpc } from "@calcom/trpc/react";
 import { Tooltip } from "@calcom/ui/components/tooltip";
 import {
@@ -27,8 +26,33 @@ import {
   useRegisterActions,
 } from "kbar";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import CrowScript from "../ee/support/lib/crow/CrowScript";
+
+// biome-ignore lint/style/noProcessEnv: Next.js replaces NEXT_PUBLIC_ vars statically at compile time
+const CROW_API_URL = process.env.NEXT_PUBLIC_CROW_API_URL ?? "";
+// biome-ignore lint/style/noProcessEnv: Next.js replaces NEXT_PUBLIC_ vars statically at compile time
+const CROW_PRODUCT_ID = process.env.NEXT_PUBLIC_CROW_PRODUCT_ID ?? "";
+
+type CrowAskOptions = {
+  apiUrl: string;
+  productId: string;
+  query: string;
+  conversationId?: string | null;
+  context?: Record<string, unknown>;
+  onChunk?: (text: string) => void;
+  onNavigate?: (href: string) => void;
+  onCheckingDocs?: (checking: boolean) => void;
+  onToolResult?: (toolName: string, result: unknown) => void;
+  onDone?: (conversationId: string | null) => void;
+  onError?: () => void;
+};
+
+interface CrowWindow extends Window {
+  crow?: (command: string, options?: CrowAskOptions) => AbortController | undefined;
+}
 
 type ShortcutArrayType = {
   shortcuts?: string[];
@@ -333,30 +357,33 @@ const KBarContent = (): JSX.Element => {
   const { t } = useLocale();
 
   return (
-    <KBarPortal>
-      <KBarPositioner className="overflow-scroll">
-        <KBarAnimator className="z-10 w-full max-w-(--breakpoint-sm) overflow-hidden rounded-md bg-default shadow-lg">
-          <div className="flex items-center justify-center border-subtle border-b">
-            <SearchIcon className="mx-3 h-4 w-4 text-default" />
-            <KBarSearch
-              defaultPlaceholder={t("kbar_search_placeholder")}
-              className="w-full rounded-sm border-0 bg-default px-0 py-2.5 text-default placeholder:text-subtle focus:ring-0 focus-visible:outline-none"
-            />
-          </div>
-          <RenderResults />
-          <div className="hidden items-center space-x-1 border-subtle border-t px-2 py-1.5 text-subtle text-xs sm:flex">
-            <ArrowUpIcon className="h-4 w-4" />
-            <ArrowDownIcon className="h-4 w-4" /> <span className="pr-2">{t("navigate")}</span>
-            <CornerDownLeftIcon className="h-4 w-4" />
-            <span className="pr-2">{t("open")}</span>
-            <CommandKey />
-            <span className="pr-1">+ K </span>
-            <span className="pr-2">{t("close")}</span>
-          </div>
-        </KBarAnimator>
-        <div className="fixed inset-0 z-1 bg-neutral-800/70" />
-      </KBarPositioner>
-    </KBarPortal>
+    <>
+      <CrowScript />
+      <KBarPortal>
+        <KBarPositioner className="overflow-scroll">
+          <KBarAnimator className="z-10 w-full max-w-(--breakpoint-sm) overflow-hidden rounded-md bg-default shadow-lg">
+            <div className="flex items-center justify-center border-subtle border-b">
+              <SearchIcon className="mx-3 h-4 w-4 text-default" />
+              <KBarSearch
+                defaultPlaceholder={t("kbar_search_placeholder")}
+                className="w-full rounded-sm border-0 bg-default px-0 py-2.5 text-default placeholder:text-subtle focus:ring-0 focus-visible:outline-none"
+              />
+            </div>
+            <RenderResults />
+            <div className="hidden items-center space-x-1 border-subtle border-t px-2 py-1.5 text-subtle text-xs sm:flex">
+              <ArrowUpIcon className="h-4 w-4" />
+              <ArrowDownIcon className="h-4 w-4" /> <span className="pr-2">{t("navigate")}</span>
+              <CornerDownLeftIcon className="h-4 w-4" />
+              <span className="pr-2">{t("open")}</span>
+              <CommandKey />
+              <span className="pr-1">+ K </span>
+              <span className="pr-2">{t("close")}</span>
+            </div>
+          </KBarAnimator>
+          <div className="fixed inset-0 z-1 bg-neutral-800/70" />
+        </KBarPositioner>
+      </KBarPortal>
+    </>
   );
 };
 
@@ -431,7 +458,7 @@ function renderResultItem(item: string | Action, active: boolean, t: (key: strin
   );
 }
 
-function NoResultsFound({ searchQuery }: { searchQuery: string }): JSX.Element {
+function HelpDeskLink({ searchQuery }: { searchQuery: string }): JSX.Element {
   const { t } = useLocale();
   const helpUrl = `https://cal.com/help/welcome?search=${encodeURIComponent(searchQuery)}`;
 
@@ -441,11 +468,8 @@ function NoResultsFound({ searchQuery }: { searchQuery: string }): JSX.Element {
         window.open(helpUrl, "_blank", "noopener,noreferrer");
       }
     };
-
     document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [helpUrl]);
 
   return (
@@ -464,23 +488,353 @@ function NoResultsFound({ searchQuery }: { searchQuery: string }): JSX.Element {
   );
 }
 
+type ChatMessage = {
+  role: "user" | "assistant";
+  text: string;
+  href: string | null;
+  sources?: string[];
+};
+
+type CrowChatState = {
+  mode: "search" | "chat";
+  messages: ChatMessage[];
+  conversationId: string | null;
+  streaming: boolean;
+  checkingDocs: boolean;
+  error: boolean;
+};
+
+const INITIAL_CROW_STATE: CrowChatState = {
+  mode: "search",
+  messages: [],
+  conversationId: null,
+  streaming: false,
+  checkingDocs: false,
+  error: false,
+};
+
+function CrowFallback({
+  triggerQuery,
+  searchQuery,
+  onEnterChatMode,
+}: {
+  triggerQuery: string;
+  searchQuery: string;
+  onEnterChatMode: () => void;
+}): JSX.Element {
+  const { t } = useLocale();
+  const router = useRouter();
+  const { query } = useKBar();
+  const [state, setState] = useState<CrowChatState>(INITIAL_CROW_STATE);
+  const abortRef = useRef<AbortController | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const hasSentInitialRef = useRef(false);
+
+  // Abort any in-flight Crow stream when the palette closes/unmounts
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const sendMessage = useCallback(
+    (message: string, convId: string | null) => {
+      abortRef.current?.abort();
+
+      setState((s) => ({
+        ...s,
+        streaming: true,
+        error: false,
+        messages: [
+          ...s.messages,
+          { role: "user", text: message, href: null },
+          { role: "assistant", text: "", href: null },
+        ],
+      }));
+
+      const pendingSources: string[] = [];
+      const crowApi = (window as CrowWindow).crow;
+
+      if (!crowApi) {
+        setState((s) => ({ ...s, streaming: false, error: true }));
+        return;
+      }
+
+      const controller = crowApi("ask", {
+        apiUrl: CROW_API_URL,
+        productId: CROW_PRODUCT_ID,
+        query: message,
+        conversationId: convId,
+        context: { page: window.location.pathname },
+        onChunk: (text: string) => {
+          setState((s) => {
+            const msgs = [...s.messages];
+            const last = msgs[msgs.length - 1];
+            if (last?.role === "assistant") {
+              msgs[msgs.length - 1] = { ...last, text: last.text + text };
+            }
+            return { ...s, messages: msgs };
+          });
+        },
+        onNavigate: (href: string) => {
+          setState((s) => {
+            const msgs = [...s.messages];
+            const last = msgs[msgs.length - 1];
+            if (last?.role === "assistant") {
+              msgs[msgs.length - 1] = { ...last, href };
+            }
+            return { ...s, messages: msgs };
+          });
+        },
+        onCheckingDocs: (checking: boolean) => {
+          setState((s) => ({ ...s, checkingDocs: checking }));
+        },
+        onToolResult: (_toolName: string, result: unknown) => {
+          if (pendingSources.length >= 3) return;
+          const blob = JSON.stringify(result);
+          const urlPattern = /https:\/\/cal\.com\/help\/[^\s"')<>\\]+/g;
+          let m: RegExpExecArray | null;
+          // biome-ignore lint/suspicious/noAssignInExpressions: standard regex exec loop
+          while ((m = urlPattern.exec(blob)) !== null) {
+            if (!pendingSources.includes(m[0])) pendingSources.push(m[0]);
+            if (pendingSources.length >= 3) break;
+          }
+        },
+        onDone: (capturedConvId: string | null) => {
+          setState((s) => {
+            const msgs = [...s.messages];
+            const last = msgs[msgs.length - 1];
+            if (last?.role === "assistant" && pendingSources.length > 0) {
+              msgs[msgs.length - 1] = { ...last, sources: pendingSources };
+            }
+            return { ...s, mode: "chat", streaming: false, conversationId: capturedConvId, messages: msgs };
+          });
+          onEnterChatMode();
+        },
+        onError: () => {
+          setState((s) => ({ ...s, streaming: false, error: s.mode === "search" }));
+        },
+      });
+
+      if (controller instanceof AbortController) {
+        abortRef.current = controller;
+      }
+    },
+    [onEnterChatMode]
+  );
+
+  // Fire once on mount with the trigger query (user explicitly selected "AI Answer")
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional mount-only effect
+  useEffect(() => {
+    if (hasSentInitialRef.current) return;
+    hasSentInitialRef.current = true;
+    if (!triggerQuery.trim() || !CROW_API_URL || !CROW_PRODUCT_ID) return;
+    sendMessage(triggerQuery, null);
+    // Reset on cleanup so React StrictMode's simulated unmount/remount retries the fetch
+    // with clean state (prevents duplicate messages from the double-invoke).
+    return () => {
+      hasSentInitialRef.current = false;
+      setState(INITIAL_CROW_STATE);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // empty deps: fires once when user selects AI Answer
+
+  // Enter key: send follow-up when in chat mode
+  useEffect(() => {
+    if (state.mode !== "chat") return;
+
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Enter" && searchQuery.trim() && !state.streaming) {
+        e.preventDefault();
+        e.stopPropagation();
+        const msg = searchQuery.trim();
+        query.setSearch("");
+        sendMessage(msg, state.conversationId);
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, true);
+  }, [state.mode, state.streaming, state.conversationId, searchQuery, query, sendMessage]);
+
+  // Auto-scroll to latest message
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [state.messages]);
+
+  if (!CROW_API_URL || !CROW_PRODUCT_ID) {
+    return <HelpDeskLink searchQuery={searchQuery} />;
+  }
+
+  if (state.error) {
+    return <HelpDeskLink searchQuery={searchQuery} />;
+  }
+
+  if (state.messages.length === 0) {
+    return (
+      <div className="flex items-center justify-center px-4 py-6">
+        <span className="animate-pulse text-sm text-subtle">
+          {state.checkingDocs ? t("kbar_crow_checking_docs") : t("kbar_crow_thinking")}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-h-80 overflow-y-auto px-4 py-3">
+      {state.messages.map((msg, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: message list is append-only
+        <div key={i} className={`mb-3 flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+          {msg.role === "user" ? (
+            <div className="max-w-[75%] rounded-lg bg-subtle px-3 py-2 text-default text-sm">{msg.text}</div>
+          ) : (
+            <div className="max-w-[85%]">
+              <p className="mb-1 font-medium text-subtle text-xs uppercase tracking-wide">
+                {i === state.messages.length - 1 && state.checkingDocs && !msg.text
+                  ? t("kbar_crow_checking_docs")
+                  : t("kbar_crow_ai_label")}
+              </p>
+              <div className="text-default text-sm">
+                {/* biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized by markdownToSafeHTMLClient */}
+                <div dangerouslySetInnerHTML={{ __html: markdownToSafeHTMLClient(msg.text) }} />
+                {i === state.messages.length - 1 && state.streaming && !state.checkingDocs && (
+                  <span className="ml-0.5 animate-pulse">▋</span>
+                )}
+              </div>
+              {msg.href && (
+                <button
+                  onClick={() => {
+                    query.toggle();
+                    router.push(msg.href ?? "");
+                  }}
+                  className="mt-2 flex items-center gap-1.5 text-emphasis text-sm transition hover:underline">
+                  <CornerDownLeftIcon className="h-3 w-3" />
+                  {t("kbar_crow_navigate")}
+                </button>
+              )}
+              {msg.sources && msg.sources.length > 0 && !state.streaming && (
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                  {msg.sources.slice(0, 5).map((url, si) => {
+                    const slug = url.split("/").pop() ?? "";
+                    const label =
+                      slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) ||
+                      t("kbar_crow_source");
+                    return (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: source list is stable
+                      <a
+                        key={si}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-subtle text-xs transition hover:text-default">
+                        <ExternalLinkIcon className="h-3 w-3" />
+                        {label}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+      {state.mode === "chat" && !state.streaming && (
+        <p className="pb-1 text-center text-subtle text-xs">{t("kbar_crow_follow_up_hint")}</p>
+      )}
+      <div ref={messagesEndRef} />
+    </div>
+  );
+}
+
 function RenderResults(): JSX.Element {
   const { results } = useMatches();
   const { searchQuery } = useKBar((state) => ({ searchQuery: state.searchQuery }));
+  const { query } = useKBar();
   const { t } = useLocale();
+  const [inChatMode, setInChatMode] = useState(false);
+  const [triggeredQuery, setTriggeredQuery] = useState<string | null>(null);
+  // Updated synchronously during each render by KBarResults' onRender — never stale in handlers
+  const aiAnswerActiveRef = useRef(false);
 
   useEventTypesAction();
   useUpcomingBookingsAction();
 
-  if (results.length === 0 && searchQuery.trim().length > 0) {
-    return <NoResultsFound searchQuery={searchQuery} />;
+  const handleEnterChatMode = useCallback(() => {
+    setInChatMode(true);
+    query.setSearch("");
+  }, [query]);
+
+  const crowConfigured = !!(CROW_API_URL && CROW_PRODUCT_ID);
+  const hasQuery = searchQuery.trim().length > 0;
+
+  // Intercept Enter only when AI Answer is the active kbar item, keeping the palette open
+  useEffect(() => {
+    if (inChatMode || triggeredQuery !== null || !hasQuery || !crowConfigured) return;
+
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Enter" && aiAnswerActiveRef.current) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        setTriggeredQuery(searchQuery);
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, true);
+  }, [inChatMode, triggeredQuery, hasQuery, crowConfigured, searchQuery]);
+
+  if (inChatMode || triggeredQuery !== null) {
+    return (
+      <CrowFallback
+        triggerQuery={triggeredQuery ?? searchQuery}
+        searchQuery={searchQuery}
+        onEnterChatMode={handleEnterChatMode}
+      />
+    );
   }
 
+  // Inject AI Answer as the last item in kbar's list so arrow navigation works natively
+  const crowAiItem: Action = {
+    id: "crow-ai-answer",
+    name: "kbar_crow_ai_label",
+    keywords: searchQuery,
+    perform: () => {}, // never called — Enter is intercepted above, click is handled in onRender
+  };
+  const allItems = hasQuery && crowConfigured ? ([...results, crowAiItem] as (string | Action)[]) : results;
+
   return (
-    <KBarResults
-      items={results}
-      onRender={({ item, active }: RenderItemProps): JSX.Element => renderResultItem(item, active, t)}
-    />
+    <>
+      {allItems.length > 0 && (
+        <KBarResults
+          items={allItems}
+          onRender={({ item, active }: RenderItemProps): JSX.Element => {
+            if (typeof item !== "string" && item.id === "crow-ai-answer") {
+              // Track active state for the Enter capture handler above (updated during render — never stale)
+              aiAnswerActiveRef.current = active;
+              let background = "var(--cal-bg-default)";
+              let borderLeft = "2px solid transparent";
+              if (active) {
+                background = "var(--cal-bg-subtle)";
+                borderLeft = "2px solid var(--cal-border)";
+              }
+              return (
+                <div
+                  style={{ background, borderLeft, color: "var(--cal-text)" }}
+                  className="flex items-center px-4 py-2.5 text-sm transition hover:cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation(); // prevent kbar from also firing perform()
+                    setTriggeredQuery(searchQuery);
+                  }}>
+                  {t("kbar_crow_ai_label")}
+                </div>
+              );
+            }
+            return renderResultItem(item, active, t);
+          }}
+        />
+      )}
+      {hasQuery && !crowConfigured && results.length === 0 && <HelpDeskLink searchQuery={searchQuery} />}
+    </>
   );
 }
 
